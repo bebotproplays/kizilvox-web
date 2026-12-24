@@ -127,7 +127,7 @@
     <span class="chip mono" id="code"></span>
   </div>
   <div class="id">
-    <div class="who"><div class="tag mono" id="node"></div><div class="role" id="role"></div><div class="locind hidden mono" id="locind"><b></b>location on</div></div>
+    <div class="who"><div class="tag mono" id="node"></div><div class="role" id="role"></div></div>
     <div class="net mono" id="net"></div>
   </div>
   <div id="scroll"></div>
@@ -430,7 +430,6 @@ function draw(){
   tabs().forEach(function(name,i){ var b=el("button",i===S.tab?"on":"",name); b.onclick=function(){go(i);}; nav.appendChild(b); });
   var r=$("scroll"); r.innerHTML=""; r.style.display="block";
   if(S.error){ r.appendChild(line("redline",S.error)); }
-  var li=$("locind"); if(li){ if(S.sharing)li.classList.remove("hidden"); else li.classList.add("hidden"); }
   if(S.tab===0)drawChat(r); else drawSettings(r);
   if(S.tab===0&&S.unlocked){ r.scrollTop=r.scrollHeight; }
 }
@@ -553,10 +552,11 @@ function drawSettings(r){
   if(linked()) pairBtns(r,btn("Disconnect",false,function(){disconnectWs(false);}),btn("Open chat",true,function(){go(0);}));
   else if(cfg().pair.trim()) addBtn(r,"Reconnect",false,connect);
 
-  // Location: on by default, single off switch
+  // Location: on by default, single off switch, with the "location on" indicator
   r.appendChild(tagline("LOCATION"));
   var lrow=el("div","rowline"); lrow.appendChild(el("div","grow ttl","Share live location"));
   lrow.appendChild(btn(S.sharing?"On":"Off",S.sharing,toggleSharing)); r.appendChild(lrow);
+  if(S.sharing){ var ind=el("div","locind mono"); ind.appendChild(document.createElement("b")); ind.appendChild(document.createTextNode("location on")); r.appendChild(ind); }
   r.appendChild(line("sub",S.sharing?"On. BEAR can see this phone while this page is open. Tap Off to stop.":"Off. BEAR cannot see this phone's location."));
   // Pairing reset
   r.appendChild(tagline("DEVICE"));
