@@ -106,6 +106,10 @@
   @keyframes shk{10%,90%{transform:translateX(-2px)}30%,70%{transform:translateX(6px)}50%{transform:translateX(-8px)}}
   .locind{color:var(--mint);font-size:11px;letter-spacing:.06em;margin-top:4px;display:flex;align-items:center;gap:5px}
   .locind b{width:7px;height:7px;border-radius:50%;background:var(--mint);display:inline-block;box-shadow:0 0 6px var(--mint)}
+  .callbar{border:1px solid var(--edge);background:var(--panel);border-radius:13px;padding:11px 13px;margin:2px 0 12px;display:flex;flex-direction:column;gap:9px}
+  .callbar .st{font-size:15px;font-weight:700}
+  .callbar .st.ring{color:var(--gold)}
+  .callbar .st.on{color:var(--mint)}
   .hidden{display:none!important}
 </style>
 </head>
@@ -142,6 +146,7 @@
 var FACE="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxMDAgMTAwJz48Y2lyY2xlIGN4PSc1MCcgY3k9JzUwJyByPSc0NycgZmlsbD0nIzEwMjMyNicgc3Ryb2tlPScjOTllMmJmJyBzdHJva2Utd2lkdGg9JzUnLz48cGF0aCBkPSdNMjEgNDYgTDI0IDEzIEw0NiAzMSBaJyBmaWxsPScjZTNjMjg0Jy8+PHBhdGggZD0nTTc5IDQ2IEw3NiAxMyBMNTQgMzEgWicgZmlsbD0nI2UzYzI4NCcvPjxwYXRoIGQ9J00yNiAzOCBMMjggMjIgTDM5IDMxIFonIGZpbGw9JyNmZmFkOTYnLz48cGF0aCBkPSdNNzQgMzggTDcyIDIyIEw2MSAzMSBaJyBmaWxsPScjZmZhZDk2Jy8+PGVsbGlwc2UgY3g9JzUwJyBjeT0nNTcnIHJ4PSczMScgcnk9JzI2JyBmaWxsPScjZTNjMjg0Jy8+PGVsbGlwc2UgY3g9JzM4LjUnIGN5PSc1Mycgcng9JzQuOCcgcnk9JzYuNScgZmlsbD0nIzA4MTIxNScvPjxlbGxpcHNlIGN4PSc2MS41JyBjeT0nNTMnIHJ4PSc0LjgnIHJ5PSc2LjUnIGZpbGw9JyMwODEyMTUnLz48Y2lyY2xlIGN4PSc0MCcgY3k9JzUwLjUnIHI9JzEuNycgZmlsbD0nI2ZmZicvPjxjaXJjbGUgY3g9JzYzJyBjeT0nNTAuNScgcj0nMS43JyBmaWxsPScjZmZmJy8+PHBhdGggZD0nTTQ1LjUgNjIgTDU0LjUgNjIgTDUwIDY2LjUgWicgZmlsbD0nI2ZmYWQ5NicvPjxwYXRoIGQ9J001MCA2Ni41IFE0Ni41IDcyIDQyIDcwIE01MCA2Ni41IFE1My41IDcyIDU4IDcwJyBzdHJva2U9JyMwODEyMTUnIHN0cm9rZS13aWR0aD0nMicgZmlsbD0nbm9uZScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8+PHBhdGggZD0nTTMxIDYyIEwxMyA1OCBNMzEgNjYuNSBMMTMgNjggTTY5IDYyIEw4NyA1OCBNNjkgNjYuNSBMODcgNjgnIHN0cm9rZT0nIzA4MTIxNScgc3Ryb2tlLXdpZHRoPScxLjgnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvPjwvc3ZnPg==";               // kitten-face data URL, filled at build time
 var MAP_PAGE=atob("PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PG1ldGEgY2hhcnNldD0idXRmLTgiPjxtZXRhIG5hbWU9InZpZXdwb3J0IiBjb250ZW50PSJ3aWR0aD1kZXZpY2Utd2lkdGgsaW5pdGlhbC1zY2FsZT0xLG1heGltdW0tc2NhbGU9MSI+PHN0eWxlPgpodG1sLGJvZHl7aGVpZ2h0OjEwMCU7bWFyZ2luOjA7YmFja2dyb3VuZDojMGMxZDIwO292ZXJmbG93OmhpZGRlbjtmb250LWZhbWlseTpzYW5zLXNlcmlmfQojbXtwb3NpdGlvbjphYnNvbHV0ZTtpbnNldDowfQoua3Z7cG9zaXRpb246YWJzb2x1dGU7d2lkdGg6NjBweDtoZWlnaHQ6NjBweDttYXJnaW46LTMwcHggMCAwIC0zMHB4O3BvaW50ZXItZXZlbnRzOm5vbmV9Ci5rdiBpbWd7d2lkdGg6NjBweDtoZWlnaHQ6NjBweDtib3JkZXItcmFkaXVzOjUwJTtvYmplY3QtZml0OmNvdmVyO2JveC1zaGFkb3c6MCAwIDAgM3B4ICM5OWUyYmYsMCA0cHggMTRweCByZ2JhKDAsMCwwLC41NSk7YmFja2dyb3VuZDojMTAyMzI2fQoua3Y6YmVmb3Jle2NvbnRlbnQ6Jyc7cG9zaXRpb246YWJzb2x1dGU7bGVmdDotMTNweDt0b3A6LTEzcHg7d2lkdGg6ODZweDtoZWlnaHQ6ODZweDtib3JkZXItcmFkaXVzOjUwJTtiYWNrZ3JvdW5kOnJnYmEoMTUzLDIyNiwxOTEsLjI4KTthbmltYXRpb246cCAycyBlYXNlLW91dCBpbmZpbml0ZX0KQGtleWZyYW1lcyBwezAle3RyYW5zZm9ybTpzY2FsZSguNik7b3BhY2l0eToxfTEwMCV7dHJhbnNmb3JtOnNjYWxlKDEuMzUpO29wYWNpdHk6MH19CiN3e3Bvc2l0aW9uOmFic29sdXRlO2luc2V0OjA7ZGlzcGxheTpmbGV4O2ZsZXgtZGlyZWN0aW9uOmNvbHVtbjthbGlnbi1pdGVtczpjZW50ZXI7anVzdGlmeS1jb250ZW50OmNlbnRlcjtjb2xvcjojYTBiOWI1O2ZvbnQtc2l6ZToxNHB4O3RleHQtYWxpZ246Y2VudGVyO3BhZGRpbmc6MjJweDtib3gtc2l6aW5nOmJvcmRlci1ib3h9CiN3IGltZ3t3aWR0aDo4NHB4O2hlaWdodDo4NHB4O2JvcmRlci1yYWRpdXM6NTAlO29iamVjdC1maXQ6Y292ZXI7bWFyZ2luLWJvdHRvbToxNHB4O2JveC1zaGFkb3c6MCAwIDAgM3B4ICM5OWUyYmZ9Ci56e3Bvc2l0aW9uOmFic29sdXRlO3JpZ2h0OjEwcHg7d2lkdGg6NDBweDtoZWlnaHQ6NDBweDtib3JkZXItcmFkaXVzOjEwcHg7Ym9yZGVyOjFweCBzb2xpZCAjMmI0NjQ1O2JhY2tncm91bmQ6IzEwMjMyNjtjb2xvcjojZTdmNGYwO2ZvbnQtc2l6ZToyMHB4fQo8L3N0eWxlPjwvaGVhZD48Ym9keT48ZGl2IGlkPSJtIj48L2Rpdj4KPGRpdiBpZD0idyI+PGltZyBzcmM9Il9fRkFDRV9fIj48ZGl2PldhaXRpbmcgZm9yIEtJVFRFTiZyc3F1bztzIGxpdmUgbG9jYXRpb24maGVsbGlwOzwvZGl2PjwvZGl2Pgo8c2NyaXB0Pgp2YXIgRkFDRT0iX19GQUNFX18iLEtFWT0iX19LRVlfXyIsbGl2ZT0vXltBLVphLXowLTlfLV17MjAsMTAwfSQvLnRlc3QoS0VZKTsKZnVuY3Rpb24gaGlkZSgpe3ZhciB3PWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCd3Jyk7aWYodyl3LnJlbW92ZSgpO30KZnVuY3Rpb24gZXJyKHQpe3ZhciB3PWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCd3Jyk7aWYodyl3Lmxhc3RDaGlsZC50ZXh0Q29udGVudD10O30Kd2luZG93LmFkZEV2ZW50TGlzdGVuZXIoJ21lc3NhZ2UnLGZ1bmN0aW9uKGUpe3ZhciBkPWUuZGF0YXx8e307aWYoZC5rdj09PSdzaG93JylzaG93KGQubGF0LGQubG5nLGQuYWNjKTtlbHNlIGlmKGQua3Y9PT0ncmVjZW50ZXInKXJlY2VudGVyKCk7fSk7CmlmKGxpdmUpewogIHdpbmRvdy5nbV9hdXRoRmFpbHVyZT1mdW5jdGlvbigpe2VycignR29vZ2xlIE1hcHMgcmVqZWN0ZWQgdGhlIEFQSSBrZXkuIEZpeCBvciByZW1vdmUgaXQgaW4gR29vZ2xlIE1hcHMga2V5IHRvIHVzZSB0aGUgYmFzaWMgbWFwLicpO307CiAgdmFyIG1hcCxtayxyaW5nLHBlbmRpbmcsZm9sbG93PXRydWU7CiAgd2luZG93LmluaXQ9ZnVuY3Rpb24oKXsKICAgIG1hcD1uZXcgZ29vZ2xlLm1hcHMuTWFwKGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdtJykse2NlbnRlcjp7bGF0OjIyLjYsbG5nOjc5LjB9LHpvb206NSxtYXBUeXBlQ29udHJvbDp0cnVlLHN0cmVldFZpZXdDb250cm9sOmZhbHNlLGZ1bGxzY3JlZW5Db250cm9sOmZhbHNlLGNsaWNrYWJsZUljb25zOmZhbHNlLGdlc3R1cmVIYW5kbGluZzonZ3JlZWR5J30pOwogICAgbWFwLmFkZExpc3RlbmVyKCdkcmFnc3RhcnQnLGZ1bmN0aW9uKCl7Zm9sbG93PWZhbHNlO30pOwogICAgZnVuY3Rpb24gRmFjZSgpe3RoaXMuZGl2PWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2RpdicpO3RoaXMuZGl2LmNsYXNzTmFtZT0na3YnO3ZhciBpPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2ltZycpO2kuc3JjPUZBQ0U7dGhpcy5kaXYuYXBwZW5kQ2hpbGQoaSk7fQogICAgRmFjZS5wcm90b3R5cGU9bmV3IGdvb2dsZS5tYXBzLk92ZXJsYXlWaWV3KCk7CiAgICBGYWNlLnByb3RvdHlwZS5vbkFkZD1mdW5jdGlvbigpe3RoaXMuZ2V0UGFuZXMoKS5vdmVybGF5TW91c2VUYXJnZXQuYXBwZW5kQ2hpbGQodGhpcy5kaXYpO307CiAgICBGYWNlLnByb3RvdHlwZS5kcmF3PWZ1bmN0aW9uKCl7aWYoIXRoaXMucG9zKXJldHVybjt2YXIgcD10aGlzLmdldFByb2plY3Rpb24oKS5mcm9tTGF0TG5nVG9EaXZQaXhlbCh0aGlzLnBvcyk7aWYocCl7dGhpcy5kaXYuc3R5bGUubGVmdD1wLngrJ3B4Jzt0aGlzLmRpdi5zdHlsZS50b3A9cC55KydweCc7fX07CiAgICBGYWNlLnByb3RvdHlwZS5vblJlbW92ZT1mdW5jdGlvbigpe3RoaXMuZGl2LnJlbW92ZSgpO307CiAgICBtaz1uZXcgRmFjZSgpO21rLnBvcz1udWxsO21rLnNldE1hcChtYXApOwogICAgcmluZz1uZXcgZ29vZ2xlLm1hcHMuQ2lyY2xlKHttYXA6bWFwLHN0cm9rZUNvbG9yOicjOTllMmJmJyxzdHJva2VPcGFjaXR5Oi44LHN0cm9rZVdlaWdodDoxLGZpbGxDb2xvcjonIzk5ZTJiZicsZmlsbE9wYWNpdHk6LjEyLGNsaWNrYWJsZTpmYWxzZX0pOwogICAgaWYocGVuZGluZylzaG93LmFwcGx5KG51bGwscGVuZGluZyk7CiAgfTsKICB3aW5kb3cuc2hvdz1mdW5jdGlvbihsYXQsbG5nLGFjYyl7aWYoIW1hcCl7cGVuZGluZz1bbGF0LGxuZyxhY2NdO3JldHVybjt9aGlkZSgpO3ZhciBwPW5ldyBnb29nbGUubWFwcy5MYXRMbmcobGF0LGxuZyksZmlyc3Q9IW1rLnBvczttay5wb3M9cDttay5kcmF3KCk7cmluZy5zZXRDZW50ZXIocCk7cmluZy5zZXRSYWRpdXMoTWF0aC5tYXgoYWNjLDMpKTtpZihmaXJzdCl7bWFwLnNldFpvb20oMTcpO21hcC5zZXRDZW50ZXIocCk7fWVsc2UgaWYoZm9sbG93KW1hcC5wYW5UbyhwKTt9OwogIHdpbmRvdy5yZWNlbnRlcj1mdW5jdGlvbigpe2ZvbGxvdz10cnVlO2lmKG1rJiZtay5wb3MpbWFwLnBhblRvKG1rLnBvcyk7fTsKICB2YXIgcz1kb2N1bWVudC5jcmVhdGVFbGVtZW50KCdzY3JpcHQnKTtzLmFzeW5jPXRydWU7cy5zcmM9J2h0dHBzOi8vbWFwcy5nb29nbGVhcGlzLmNvbS9tYXBzL2FwaS9qcz9rZXk9JytLRVkrJyZjYWxsYmFjaz1pbml0Jztkb2N1bWVudC5ib2R5LmFwcGVuZENoaWxkKHMpOwp9ZWxzZXsKICBkb2N1bWVudC5ib2R5Lmluc2VydEFkamFjZW50SFRNTCgnYmVmb3JlZW5kJywiPGlmcmFtZSBpZD0nZicgc3R5bGU9J3Bvc2l0aW9uOmFic29sdXRlO2luc2V0OjA7d2lkdGg6MTAwJTtoZWlnaHQ6MTAwJTtib3JkZXI6MDtwb2ludGVyLWV2ZW50czpub25lJyByZWZlcnJlcnBvbGljeT0nbm8tcmVmZXJyZXItd2hlbi1kb3duZ3JhZGUnPjwvaWZyYW1lPjxkaXYgY2xhc3M9J2t2JyBpZD0naycgc3R5bGU9J2xlZnQ6NTAlO3RvcDpjYWxjKDUwJSAtIDEycHgpO2Rpc3BsYXk6bm9uZSc+PGltZyBzcmM9JyIrRkFDRSsiJz48L2Rpdj48YnV0dG9uIGNsYXNzPSd6JyBzdHlsZT0ndG9wOjEwcHgnIG9uY2xpY2s9J3pvb20oMSknPis8L2J1dHRvbj48YnV0dG9uIGNsYXNzPSd6JyBzdHlsZT0ndG9wOjU4cHgnIG9uY2xpY2s9J3pvb20oLTEpJz4mbWludXM7PC9idXR0b24+Iik7CiAgdmFyIHo9MTcsbGFzdHE9bnVsbCxhdD0wOwogIGZ1bmN0aW9uIGxvYWQoKXtkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnZicpLnNyYz0naHR0cHM6Ly9tYXBzLmdvb2dsZS5jb20vbWFwcz9xPScrbGFzdHFbMF0rJywnK2xhc3RxWzFdKycmej0nK3orJyZvdXRwdXQ9ZW1iZWQnO30KICB3aW5kb3cuc2hvdz1mdW5jdGlvbihsYXQsbG5nLGFjYyl7dmFyIG1vdmVkPSFsYXN0cXx8TWF0aC5hYnMobGF0LWxhc3RxWzBdKT4wLjAwMDF8fE1hdGguYWJzKGxuZy1sYXN0cVsxXSk+MC4wMDAxO2xhc3RxPVtsYXQsbG5nXTtoaWRlKCk7ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2snKS5zdHlsZS5kaXNwbGF5PSdibG9jayc7aWYobW92ZWR8fERhdGUubm93KCktYXQ+NjAwMDApe2F0PURhdGUubm93KCk7bG9hZCgpO319OwogIHdpbmRvdy56b29tPWZ1bmN0aW9uKGQpe3o9TWF0aC5taW4oMjEsTWF0aC5tYXgoMyx6K2QpKTtpZihsYXN0cSlsb2FkKCk7fTsKICB3aW5kb3cucmVjZW50ZXI9ZnVuY3Rpb24oKXtpZihsYXN0cSlsb2FkKCk7fTsKfQo8L3NjcmlwdD48L2JvZHk+PC9odG1sPgo=");        // Bear's Google-Maps page (srcdoc)
 var LOCK_WORDS=["chicken","mutton","red apple","beyimm","hatunem"];
+var CHANNELS=["MERIJAAN","JANEASK","ROOHEM"];
 var COLORS={KITTEN:{code:"HSZUZJ",node:"NODE  B"},BEAR:{code:"ZZIBZM",node:"NODE  A"}};
 var ROLE="KITTEN";          // this page is fixed to one side
 var GATE_PASS="HSZUZJ";     // entry password for this page
@@ -172,7 +177,8 @@ var S={                 // live state
   myPriv:null, myPubRaw:null, myPubB64:null, peerPubB64:null,
   unlocked:false, draft:"", info:"", error:"",
   sharing:false, watchId:null, lastFix:null, lastSent:0,
-  kittenPlace:null, kittenVia:"", kittenSeen:0, mapWin:null, seenIds:{}
+  kittenPlace:null, kittenVia:"", kittenSeen:0, mapWin:null, seenIds:{},
+  pc:null, call:"idle", localStream:null, remoteAudio:null, micPrompted:false, pendingOffer:null, iceQueue:[]
 };
 
 /* ---------------- config ---------------- */
@@ -210,6 +216,7 @@ function startApp(role){
   $("role").textContent=role;
   document.title="KIZILVOX "+role;
   if(S.sharing)startSharing();                 // ask the browser for location permission on entry
+  requestMic();
   loadIdentity().then(function(){ draw(); connect(); });
 }
 
@@ -242,7 +249,8 @@ function roomId(){
   return crypto.subtle.digest("SHA-256",enc("kizilvox-room:"+pair)).then(function(h){return b64(h).replace(/[^A-Za-z0-9]/g,"").slice(0,24);});
 }
 function connect(){
-  if(!cfg().pair.trim()){ S.info="Set a shared Pair code in Settings on both phones to connect."; draw(); return; }
+  if(!cfg().pair.trim()){ S.info="Pick a channel in Settings (same one on both phones)."; draw(); return; }
+  loadChannelState();
   disconnectWs(true);
   var url=cfg().relay;
   roomId().then(function(room){
@@ -268,6 +276,7 @@ function disconnectWs(silent){
   if(S.retryTimer){clearTimeout(S.retryTimer);S.retryTimer=null;}
   var ws=S.ws; S.ws=null; S.wsReady=false; S.peerPresent=false; S.chReady=false; S.ch=null; S.awaitingVerify=false; S.sas=null;
   if(ws){try{ws.onclose=null;ws.close();}catch(e){}}
+  teardownCall();
   if(!silent){S.info="Disconnected.";draw();}
 }
 function relaySend(obj){ if(S.ws&&S.wsReady){try{S.ws.send(JSON.stringify(obj));}catch(e){}} }
@@ -308,9 +317,9 @@ function onHello(m){
     return sasOf(S.myPubB64,S.peerPubB64);
   }).then(function(sas){
     S.sas=sas;
-    var pinned=store.get("peerpub_"+S.role,"");
+    var pinned=store.get("peerpub_"+S.role+"_"+cfg().pair,"");
     if(pinned && pinned===S.peerPubB64){ S.chReady=true; S.awaitingVerify=false; S.info="Connected to "+peer()+" • end-to-end encrypted"; afterReady(); }
-    else { S.awaitingVerify=true; S.chReady=false; }
+    else { S.awaitingVerify=true; S.chReady=false; S.tab=0; }
     draw();
   }).catch(function(){ S.info="Secure handshake failed. Check that both phones use the same version."; draw(); });
 }
@@ -322,11 +331,11 @@ function sasOf(a,b){
   });
 }
 function confirmVerify(){
-  store.set("peerpub_"+S.role,S.peerPubB64);
+  store.set("peerpub_"+S.role+"_"+cfg().pair,S.peerPubB64);
   S.chReady=true; S.awaitingVerify=false; S.info="Connected to "+peer()+" • end-to-end encrypted";
   afterReady(); draw();
 }
-function rejectVerify(){ S.awaitingVerify=false; store.del("peerpub_"+S.role); disconnectWs(false); }
+function rejectVerify(){ S.awaitingVerify=false; store.del("peerpub_"+S.role+"_"+cfg().pair); disconnectWs(false); }
 function afterReady(){ if(!S.bear&&S.sharing&&S.lastFix)pushFix(true); }
 
 /* ---------------- encrypted messages ---------------- */
@@ -357,11 +366,15 @@ function handlePayload(p){
   }
   if(p.k==="receipt"){ markReceipt(p.id); if(S.tab===0&&S.unlocked)draw(); return; }
   if(p.k==="loc"){ if(S.bear)located(p.lat,p.lon,p.acc,p.t,"internet"); return; }
+  if(p.k==="offer"){ onOffer(p); return; }
+  if(p.k==="answer"){ onAnswer(p); return; }
+  if(p.k==="ice"){ onIce(p); return; }
+  if(p.k==="end"){ if(S.call!=="idle"){teardownCall();draw();} return; }
 }
 
 /* ---------------- chat history (local, per role) ---------------- */
-function history(){ return store.json("hist_"+S.role,[]); }
-function saveHistory(h){ store.set("hist_"+S.role,JSON.stringify(h.slice(-500))); }
+function history(){ return store.json("hist_"+S.role+"_"+cfg().pair,[]); }
+function saveHistory(h){ store.set("hist_"+S.role+"_"+cfg().pair,JSON.stringify(h.slice(-500))); }
 function addMsg(text,mine,id,time){
   var h=history(); h.push({text:text,out:!!mine,id:id,time:time||Date.now(),ok:false}); saveHistory(h);
 }
@@ -410,11 +423,84 @@ function located(lat,lon,acc,time,via){
   if(typeof lat!=="number"||typeof lon!=="number"||lat<-90||lat>90||lon<-180||lon>180)return;
   if(S.kittenPlace && S.kittenPlace.t>time+60000)return;
   S.kittenPlace={lat:lat,lon:lon,acc:acc||30,t:time||Date.now()}; S.kittenVia=via; S.kittenSeen=Date.now();
-  store.set("kplace",JSON.stringify(S.kittenPlace)); store.set("kvia",via); store.set("kseen",""+S.kittenSeen);
+  store.set("kplace_"+cfg().pair,JSON.stringify(S.kittenPlace)); store.set("kvia_"+cfg().pair,via); store.set("kseen_"+cfg().pair,""+S.kittenSeen);
   showOnMap(); if(S.tab===1)updateMapFoot();
 }
 function showOnMap(){
   if(S.mapWin&&S.kittenPlace){ try{ S.mapWin.postMessage({kv:"show",lat:S.kittenPlace.lat,lng:S.kittenPlace.lon,acc:S.kittenPlace.acc},"*"); }catch(e){} }
+}
+
+/* ---------------- voice call (WebRTC, signalled end-to-end through the relay) ---------------- */
+var RTC_CONFIG={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]};
+function requestMic(){
+  if(S.micPrompted||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
+  S.micPrompted=true;
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){ st.getTracks().forEach(function(t){t.stop();}); }).catch(function(){});
+}
+function micStream(){ return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}); }
+function remoteAudioEl(){ if(!S.remoteAudio){ var a=document.createElement("audio"); a.autoplay=true; a.setAttribute("playsinline",""); a.style.display="none"; document.body.appendChild(a); S.remoteAudio=a; } return S.remoteAudio; }
+function newPeer(){
+  var pc=new RTCPeerConnection(RTC_CONFIG);
+  pc.onicecandidate=function(e){ if(e.candidate)sendSecure({k:"ice",c:JSON.stringify(e.candidate)}); };
+  pc.ontrack=function(e){ var a=remoteAudioEl(); a.srcObject=e.streams[0]; var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){}); };
+  pc.onconnectionstatechange=function(){
+    var st=pc.connectionState;
+    if(st==="connected"){ if(S.call!=="in-call"){S.call="in-call";draw();} }
+    else if(st==="failed"||st==="closed"||st==="disconnected"){ if(S.call!=="idle"){teardownCall();draw();} }
+  };
+  return pc;
+}
+function startCall(){
+  if(!linked()){ toast("Connect on a channel first."); return; }
+  if(S.call!=="idle")return;
+  S.call="calling"; draw();
+  micStream().then(function(stream){
+    S.localStream=stream; S.pc=newPeer();
+    stream.getTracks().forEach(function(t){S.pc.addTrack(t,stream);});
+    return S.pc.createOffer();
+  }).then(function(offer){ return S.pc.setLocalDescription(offer); }).then(function(){
+    sendSecure({k:"offer",sdp:JSON.stringify(S.pc.localDescription)});
+  }).catch(function(){ toast("Microphone is needed for calls. Allow it in your browser settings."); teardownCall(); draw(); });
+}
+function onOffer(p){
+  if(S.call==="calling"||S.call==="in-call"){ sendSecure({k:"end"}); return; }
+  try{ S.pendingOffer=JSON.parse(p.sdp); }catch(e){ return; }
+  S.call="incoming"; S.tab=0; if(navigator.vibrate){try{navigator.vibrate([250,120,250]);}catch(e){}} draw();
+}
+function answerCall(){
+  if(!S.pendingOffer)return;
+  var offer=S.pendingOffer;
+  micStream().then(function(stream){
+    S.localStream=stream; S.pc=newPeer();
+    stream.getTracks().forEach(function(t){S.pc.addTrack(t,stream);});
+    return S.pc.setRemoteDescription(new RTCSessionDescription(offer));
+  }).then(function(){ flushIce(); return S.pc.createAnswer(); })
+   .then(function(ans){ return S.pc.setLocalDescription(ans); })
+   .then(function(){ sendSecure({k:"answer",sdp:JSON.stringify(S.pc.localDescription)}); S.pendingOffer=null; S.call="in-call"; draw(); })
+   .catch(function(){ toast("Microphone is needed for calls. Allow it in your browser settings."); teardownCall(); draw(); });
+}
+function onAnswer(p){ if(!S.pc)return; try{ S.pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(p.sdp))).then(flushIce).catch(function(){}); }catch(e){} }
+function onIce(p){ try{ var c=JSON.parse(p.c); if(S.pc&&S.pc.remoteDescription&&S.pc.remoteDescription.type){ S.pc.addIceCandidate(new RTCIceCandidate(c)).catch(function(){}); } else S.iceQueue.push(c); }catch(e){} }
+function flushIce(){ if(!S.pc)return; S.iceQueue.forEach(function(c){ try{S.pc.addIceCandidate(new RTCIceCandidate(c)).catch(function(){});}catch(e){} }); S.iceQueue=[]; }
+function teardownCall(){
+  if(S.pc){try{S.pc.close();}catch(e){}S.pc=null;}
+  if(S.localStream){S.localStream.getTracks().forEach(function(t){t.stop();});S.localStream=null;}
+  if(S.remoteAudio){try{S.remoteAudio.srcObject=null;}catch(e){}}
+  S.pendingOffer=null; S.iceQueue=[]; S.call="idle";
+}
+function endCall(tell){ if(tell!==false&&S.chReady)sendSecure({k:"end"}); teardownCall(); draw(); }
+function callBar(r){
+  if(!linked()&&S.call==="idle")return;
+  var bar=el("div","callbar");
+  if(S.call==="idle"){ bar.appendChild(btn("\u260E  Call "+peer(),false,startCall)); }
+  else if(S.call==="calling"){ bar.appendChild(line("st ring","Calling "+peer()+"\u2026")); bar.appendChild(btn("Cancel",false,function(){endCall(true);})); }
+  else if(S.call==="incoming"){ bar.appendChild(line("st ring","\u260E  "+peer()+" is calling")); var w=el("div","pair"); w.appendChild(btn("Answer",true,answerCall)); w.appendChild(btn("Decline",false,function(){endCall(true);})); bar.appendChild(w); }
+  else if(S.call==="in-call"){ bar.appendChild(line("st on","\u25CF In call with "+peer()+" \u2014 mic on")); bar.appendChild(btn("End call",true,function(){endCall(true);})); }
+  r.appendChild(bar);
+}
+function loadChannelState(){
+  S.seenIds={};
+  if(S.bear){ S.kittenPlace=store.json("kplace_"+cfg().pair,null); S.kittenVia=store.get("kvia_"+cfg().pair,""); S.kittenSeen=+store.get("kseen_"+cfg().pair,0); }
 }
 
 /* ---------------- UI ---------------- */
@@ -444,6 +530,7 @@ function pairBtns(r,a,b){ var w=el("div","pair"); w.appendChild(a); w.appendChil
 
 function drawChat(r){
   if(S.awaitingVerify){ drawVerify(r); return; }
+  callBar(r);
   if(!S.unlocked){
     var em=el("div","emblem","◉"); em.id="emblem"; r.appendChild(em);
   } else {
@@ -527,16 +614,14 @@ function mapKeyDialog(){
 }
 
 function drawSettings(r){
-  r.appendChild(tagline("PRIVATE LINK  /  "+peer()));
-  // Pair code
-  r.appendChild(line("ttl","Pair code"));
-  var pc=el("input","f"); pc.id="paircode"; pc.placeholder="Shared secret word or phrase"; pc.value=cfg().pair; pc.autocomplete="off";
-  r.appendChild(pc);
-  r.appendChild(line("sub","Both phones must use the exact same Pair code. Pick something private. It decides who you connect to."));
-  addBtn(r,"Save & connect",true,function(){
-    var val=$("paircode").value.trim();
-    if(!val){toast("Enter a pair code.");return;}
-    store.set("pair",val); S.error=""; connect();
+  r.appendChild(tagline("CHANNEL  /  "+peer()));
+  r.appendChild(line("sub","Pick a channel. You connect to whoever is on the same channel \u2014 choose the same one on both phones."));
+  CHANNELS.forEach(function(name){
+    var on=cfg().pair===name;
+    var b=btn(name+(on?"   \u2713":""),on,function(){
+      if(cfg().pair!==name){ if(S.call!=="idle")endCall(true); store.set("pair",name); S.error=""; S.unlocked=false; S.draft=""; connect(); }
+    });
+    r.appendChild(b); r.appendChild(spacer(8));
   });
   // Relay
   r.appendChild(tagline("RELAY SERVER"));
@@ -562,7 +647,7 @@ function drawSettings(r){
   r.appendChild(tagline("DEVICE"));
   addBtn(r,"Forget peer & clear chat",false,function(){
     if(!confirm("Disconnect and delete the local conversation and pairing on this phone?"))return;
-    store.del("peerpub_"+S.role); store.del("hist_"+S.role); store.del("kplace"); store.del("kvia"); store.del("kseen");
+    if(S.call!=="idle")endCall(true); store.del("peerpub_"+S.role+"_"+cfg().pair); store.del("hist_"+S.role+"_"+cfg().pair); store.del("kplace_"+cfg().pair); store.del("kvia_"+cfg().pair); store.del("kseen_"+cfg().pair);
     S.kittenPlace=null; S.unlocked=false; S.draft=""; disconnectWs(false);
   });
   r.appendChild(line("tag mono","Built for 🍎"));
