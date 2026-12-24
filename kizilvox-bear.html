@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081215">
+<meta name="referrer" content="no-referrer">
+<title>KIZILVOX BEAR</title>
+<style>
+  :root{
+    --bg:#081215;--panel:#102326;--edge:#2b4645;--mint:#99e2bf;--text:#e7f4f0;
+    --dim:#a0b9b5;--gold:#e3c284;--red:#ffad96;--head:#0e2024;--nav:#0d1c20;--input:#0c1d20;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    display:flex;flex-direction:column;overflow:hidden;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  button{font-family:inherit}
+  #app{display:flex;flex-direction:column;height:100%;min-height:0}
+
+  .head{display:flex;align-items:center;gap:10px;padding:14px 17px;background:var(--head)}
+  .head .logo{width:44px;height:44px;border-radius:11px;flex:0 0 auto}
+  .head .brand{flex:1;min-width:0}
+  .head .brand b{font-size:17px;letter-spacing:.17em}
+  .head .brand small{display:block;color:var(--dim);font-size:10px;letter-spacing:.04em}
+  .chip{color:var(--mint);font-size:11px;letter-spacing:.08em;white-space:nowrap}
+
+  .id{display:flex;align-items:center;padding:14px 18px 12px}
+  .id .who{flex:1;min-width:0}
+  .id .who .tag{color:var(--mint);font-size:11px;letter-spacing:.14em}
+  .id .who .role{font-size:26px;font-weight:700;margin-top:2px}
+  .id .net{text-align:right;font-size:12px;line-height:1.5;color:var(--dim)}
+  .id .net.up{color:var(--mint)}
+
+  #scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:3px 17px 12px}
+  .nav{display:flex;gap:7px;padding:9px 11px;background:var(--nav)}
+  .nav button{flex:1;border:1px solid var(--edge);background:var(--panel);color:var(--text);
+    font-weight:700;font-size:14px;border-radius:12px;min-height:48px;padding:8px}
+  .nav button.on{background:var(--mint);color:var(--bg);border-color:var(--mint)}
+
+  .tag{color:var(--mint);font-size:11px;letter-spacing:.08em;margin:12px 0 2px}
+  .sub{color:var(--dim);font-size:13px;line-height:1.5;margin:8px 0}
+  .gold{color:var(--gold);font-size:14px;line-height:1.5;margin:8px 0}
+  .redline{color:var(--red);font-size:13px;line-height:1.5;margin:8px 0}
+  .rowline{display:flex;align-items:center;gap:10px;margin:10px 0}
+  .rowline .grow{flex:1}
+  .ttl{font-size:15px}
+
+  button.b{border-radius:12px;min-height:48px;font-weight:700;font-size:14px;padding:8px 10px;
+    border:1px solid var(--edge);background:var(--panel);color:var(--text);width:100%}
+  button.b.bright{background:var(--mint);color:var(--bg);border-color:var(--mint)}
+  button.b:active{opacity:.75}
+  .pair{display:flex;gap:8px;margin:10px 0}
+  .pair>button{flex:1}
+
+  input.f{width:100%;background:var(--input);border:1px solid var(--edge);border-radius:11px;
+    color:var(--text);font-size:16px;padding:12px 13px;min-height:48px;margin:6px 0}
+  input.f::placeholder{color:#93a8a7}
+
+  .msgs{display:flex;flex-direction:column;gap:9px;padding-top:6px}
+  .msg{max-width:72%;padding:8px 12px;border-radius:13px;font-size:15px;line-height:1.35;word-wrap:break-word}
+  .msg .meta{display:block;font-size:11px;color:#bfdbd2;margin-top:3px}
+  .msg.them{align-self:flex-start;background:var(--panel);border:1px solid var(--edge)}
+  .msg.me{align-self:flex-end;background:#1c473c;border:1px solid #487866}
+
+  .composer{display:flex;gap:8px;align-items:center;margin-top:10px}
+  .composer input{margin:0}
+  .composer button{flex:0 0 auto;width:auto;padding:0 18px}
+  .composer button.lock{padding:0 12px}
+
+  .emblem{font-size:55px;color:var(--mint);text-align:center;padding:60px 0}
+
+  #map{position:relative;border:1px solid var(--edge);border-radius:14px;overflow:hidden;background:#0c1d20;height:60vh;min-height:320px}
+  #map iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .mapfoot{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.5}
+  .mapfoot.fresh{color:var(--mint)}
+
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--edge);
+    color:var(--mint);font-size:11px;letter-spacing:.08em;margin:8px 0}
+
+  /* first-run role picker */
+  #pick{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:16px;padding:30px;text-align:center;z-index:50}
+  #pick h1{font-size:20px;letter-spacing:.17em;margin:0}
+  #pick p{color:var(--dim);font-size:14px;margin:0;max-width:340px;line-height:1.5}
+  #pick .choices{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+  #pick .choices button{width:140px;height:120px;border-radius:16px;border:1px solid var(--edge);
+    background:var(--panel);color:var(--text);font-size:18px;font-weight:700;display:flex;
+    flex-direction:column;align-items:center;justify-content:center;gap:8px}
+  #pick .choices img{width:52px;height:52px}
+
+  #gate{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:16px;padding:30px;text-align:center;z-index:50}
+  #gate img{width:64px;height:64px}
+  #gate h1{font-size:20px;letter-spacing:.17em;margin:0}
+  #gate .who{color:var(--mint);font-size:13px;letter-spacing:.22em;font-family:ui-monospace,Menlo,monospace}
+  #gate input{width:min(320px,80vw);background:var(--input);border:1px solid var(--edge);border-radius:12px;
+    color:var(--text);font-size:18px;letter-spacing:.3em;text-align:center;padding:14px;outline:none}
+  #gate input:focus{border-color:var(--mint)}
+  #gate button{width:min(320px,80vw);background:var(--mint);color:var(--bg);border:0;border-radius:12px;
+    font-size:16px;font-weight:700;padding:14px;min-height:50px}
+  #gate .err{color:var(--red);font-size:13px;min-height:16px}
+  #gate.shake{animation:shk .4s}
+  @keyframes shk{10%,90%{transform:translateX(-2px)}30%,70%{transform:translateX(6px)}50%{transform:translateX(-8px)}}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="gate">
+  <div style="font-size:60px">🐻</div>
+  <h1>KIZILVOX</h1>
+  <div class="who">BEAR</div>
+  <input id="gatepass" type="password" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="Password" aria-label="Password">
+  <button id="gatego">Enter</button>
+  <div class="err" id="gateerr"></div>
+</div>
+
+
+<div id="app" class="hidden">
+  <div class="head">
+    <img class="logo" id="logo" alt="">
+    <div class="brand"><b>KIZILVOX</b><small class="mono">52.45.44.20.41.50.50.4C.45</small></div>
+    <span class="chip mono" id="code"></span>
+  </div>
+  <div class="id">
+    <div class="who"><div class="tag mono" id="node"></div><div class="role" id="role"></div></div>
+    <div class="net mono" id="net"></div>
+  </div>
+  <div id="scroll"></div>
+  <div class="nav" id="nav"></div>
+</div>
+
+<script>
+"use strict";
+//# KIZILVOX web edition — two hosted pages (KITTEN, BEAR) over a WebSocket relay, end-to-end encrypted.
+//# The relay only sees ciphertext. Chat + live location. Voice is not in this edition.
+
+var FACE="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxMDAgMTAwJz48Y2lyY2xlIGN4PSc1MCcgY3k9JzUwJyByPSc0NycgZmlsbD0nIzEwMjMyNicgc3Ryb2tlPScjOTllMmJmJyBzdHJva2Utd2lkdGg9JzUnLz48cGF0aCBkPSdNMjEgNDYgTDI0IDEzIEw0NiAzMSBaJyBmaWxsPScjZTNjMjg0Jy8+PHBhdGggZD0nTTc5IDQ2IEw3NiAxMyBMNTQgMzEgWicgZmlsbD0nI2UzYzI4NCcvPjxwYXRoIGQ9J00yNiAzOCBMMjggMjIgTDM5IDMxIFonIGZpbGw9JyNmZmFkOTYnLz48cGF0aCBkPSdNNzQgMzggTDcyIDIyIEw2MSAzMSBaJyBmaWxsPScjZmZhZDk2Jy8+PGVsbGlwc2UgY3g9JzUwJyBjeT0nNTcnIHJ4PSczMScgcnk9JzI2JyBmaWxsPScjZTNjMjg0Jy8+PGVsbGlwc2UgY3g9JzM4LjUnIGN5PSc1Mycgcng9JzQuOCcgcnk9JzYuNScgZmlsbD0nIzA4MTIxNScvPjxlbGxpcHNlIGN4PSc2MS41JyBjeT0nNTMnIHJ4PSc0LjgnIHJ5PSc2LjUnIGZpbGw9JyMwODEyMTUnLz48Y2lyY2xlIGN4PSc0MCcgY3k9JzUwLjUnIHI9JzEuNycgZmlsbD0nI2ZmZicvPjxjaXJjbGUgY3g9JzYzJyBjeT0nNTAuNScgcj0nMS43JyBmaWxsPScjZmZmJy8+PHBhdGggZD0nTTQ1LjUgNjIgTDU0LjUgNjIgTDUwIDY2LjUgWicgZmlsbD0nI2ZmYWQ5NicvPjxwYXRoIGQ9J001MCA2Ni41IFE0Ni41IDcyIDQyIDcwIE01MCA2Ni41IFE1My41IDcyIDU4IDcwJyBzdHJva2U9JyMwODEyMTUnIHN0cm9rZS13aWR0aD0nMicgZmlsbD0nbm9uZScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8+PHBhdGggZD0nTTMxIDYyIEwxMyA1OCBNMzEgNjYuNSBMMTMgNjggTTY5IDYyIEw4NyA1OCBNNjkgNjYuNSBMODcgNjgnIHN0cm9rZT0nIzA4MTIxNScgc3Ryb2tlLXdpZHRoPScxLjgnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvPjwvc3ZnPg==";               // kitten-face data URL, filled at build time
+var MAP_PAGE=atob("PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PG1ldGEgY2hhcnNldD0idXRmLTgiPjxtZXRhIG5hbWU9InZpZXdwb3J0IiBjb250ZW50PSJ3aWR0aD1kZXZpY2Utd2lkdGgsaW5pdGlhbC1zY2FsZT0xLG1heGltdW0tc2NhbGU9MSI+PHN0eWxlPgpodG1sLGJvZHl7aGVpZ2h0OjEwMCU7bWFyZ2luOjA7YmFja2dyb3VuZDojMGMxZDIwO292ZXJmbG93OmhpZGRlbjtmb250LWZhbWlseTpzYW5zLXNlcmlmfQojbXtwb3NpdGlvbjphYnNvbHV0ZTtpbnNldDowfQoua3Z7cG9zaXRpb246YWJzb2x1dGU7d2lkdGg6NjBweDtoZWlnaHQ6NjBweDttYXJnaW46LTMwcHggMCAwIC0zMHB4O3BvaW50ZXItZXZlbnRzOm5vbmV9Ci5rdiBpbWd7d2lkdGg6NjBweDtoZWlnaHQ6NjBweDtib3JkZXItcmFkaXVzOjUwJTtvYmplY3QtZml0OmNvdmVyO2JveC1zaGFkb3c6MCAwIDAgM3B4ICM5OWUyYmYsMCA0cHggMTRweCByZ2JhKDAsMCwwLC41NSk7YmFja2dyb3VuZDojMTAyMzI2fQoua3Y6YmVmb3Jle2NvbnRlbnQ6Jyc7cG9zaXRpb246YWJzb2x1dGU7bGVmdDotMTNweDt0b3A6LTEzcHg7d2lkdGg6ODZweDtoZWlnaHQ6ODZweDtib3JkZXItcmFkaXVzOjUwJTtiYWNrZ3JvdW5kOnJnYmEoMTUzLDIyNiwxOTEsLjI4KTthbmltYXRpb246cCAycyBlYXNlLW91dCBpbmZpbml0ZX0KQGtleWZyYW1lcyBwezAle3RyYW5zZm9ybTpzY2FsZSguNik7b3BhY2l0eToxfTEwMCV7dHJhbnNmb3JtOnNjYWxlKDEuMzUpO29wYWNpdHk6MH19CiN3e3Bvc2l0aW9uOmFic29sdXRlO2luc2V0OjA7ZGlzcGxheTpmbGV4O2ZsZXgtZGlyZWN0aW9uOmNvbHVtbjthbGlnbi1pdGVtczpjZW50ZXI7anVzdGlmeS1jb250ZW50OmNlbnRlcjtjb2xvcjojYTBiOWI1O2ZvbnQtc2l6ZToxNHB4O3RleHQtYWxpZ246Y2VudGVyO3BhZGRpbmc6MjJweDtib3gtc2l6aW5nOmJvcmRlci1ib3h9CiN3IGltZ3t3aWR0aDo4NHB4O2hlaWdodDo4NHB4O2JvcmRlci1yYWRpdXM6NTAlO29iamVjdC1maXQ6Y292ZXI7bWFyZ2luLWJvdHRvbToxNHB4O2JveC1zaGFkb3c6MCAwIDAgM3B4ICM5OWUyYmZ9Ci56e3Bvc2l0aW9uOmFic29sdXRlO3JpZ2h0OjEwcHg7d2lkdGg6NDBweDtoZWlnaHQ6NDBweDtib3JkZXItcmFkaXVzOjEwcHg7Ym9yZGVyOjFweCBzb2xpZCAjMmI0NjQ1O2JhY2tncm91bmQ6IzEwMjMyNjtjb2xvcjojZTdmNGYwO2ZvbnQtc2l6ZToyMHB4fQo8L3N0eWxlPjwvaGVhZD48Ym9keT48ZGl2IGlkPSJtIj48L2Rpdj4KPGRpdiBpZD0idyI+PGltZyBzcmM9Il9fRkFDRV9fIj48ZGl2PldhaXRpbmcgZm9yIEtJVFRFTiZyc3F1bztzIGxpdmUgbG9jYXRpb24maGVsbGlwOzwvZGl2PjwvZGl2Pgo8c2NyaXB0Pgp2YXIgRkFDRT0iX19GQUNFX18iLEtFWT0iX19LRVlfXyIsbGl2ZT0vXltBLVphLXowLTlfLV17MjAsMTAwfSQvLnRlc3QoS0VZKTsKZnVuY3Rpb24gaGlkZSgpe3ZhciB3PWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCd3Jyk7aWYodyl3LnJlbW92ZSgpO30KZnVuY3Rpb24gZXJyKHQpe3ZhciB3PWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCd3Jyk7aWYodyl3Lmxhc3RDaGlsZC50ZXh0Q29udGVudD10O30Kd2luZG93LmFkZEV2ZW50TGlzdGVuZXIoJ21lc3NhZ2UnLGZ1bmN0aW9uKGUpe3ZhciBkPWUuZGF0YXx8e307aWYoZC5rdj09PSdzaG93JylzaG93KGQubGF0LGQubG5nLGQuYWNjKTtlbHNlIGlmKGQua3Y9PT0ncmVjZW50ZXInKXJlY2VudGVyKCk7fSk7CmlmKGxpdmUpewogIHdpbmRvdy5nbV9hdXRoRmFpbHVyZT1mdW5jdGlvbigpe2VycignR29vZ2xlIE1hcHMgcmVqZWN0ZWQgdGhlIEFQSSBrZXkuIEZpeCBvciByZW1vdmUgaXQgaW4gR29vZ2xlIE1hcHMga2V5IHRvIHVzZSB0aGUgYmFzaWMgbWFwLicpO307CiAgdmFyIG1hcCxtayxyaW5nLHBlbmRpbmcsZm9sbG93PXRydWU7CiAgd2luZG93LmluaXQ9ZnVuY3Rpb24oKXsKICAgIG1hcD1uZXcgZ29vZ2xlLm1hcHMuTWFwKGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdtJykse2NlbnRlcjp7bGF0OjIyLjYsbG5nOjc5LjB9LHpvb206NSxtYXBUeXBlQ29udHJvbDp0cnVlLHN0cmVldFZpZXdDb250cm9sOmZhbHNlLGZ1bGxzY3JlZW5Db250cm9sOmZhbHNlLGNsaWNrYWJsZUljb25zOmZhbHNlLGdlc3R1cmVIYW5kbGluZzonZ3JlZWR5J30pOwogICAgbWFwLmFkZExpc3RlbmVyKCdkcmFnc3RhcnQnLGZ1bmN0aW9uKCl7Zm9sbG93PWZhbHNlO30pOwogICAgZnVuY3Rpb24gRmFjZSgpe3RoaXMuZGl2PWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2RpdicpO3RoaXMuZGl2LmNsYXNzTmFtZT0na3YnO3ZhciBpPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2ltZycpO2kuc3JjPUZBQ0U7dGhpcy5kaXYuYXBwZW5kQ2hpbGQoaSk7fQogICAgRmFjZS5wcm90b3R5cGU9bmV3IGdvb2dsZS5tYXBzLk92ZXJsYXlWaWV3KCk7CiAgICBGYWNlLnByb3RvdHlwZS5vbkFkZD1mdW5jdGlvbigpe3RoaXMuZ2V0UGFuZXMoKS5vdmVybGF5TW91c2VUYXJnZXQuYXBwZW5kQ2hpbGQodGhpcy5kaXYpO307CiAgICBGYWNlLnByb3RvdHlwZS5kcmF3PWZ1bmN0aW9uKCl7aWYoIXRoaXMucG9zKXJldHVybjt2YXIgcD10aGlzLmdldFByb2plY3Rpb24oKS5mcm9tTGF0TG5nVG9EaXZQaXhlbCh0aGlzLnBvcyk7aWYocCl7dGhpcy5kaXYuc3R5bGUubGVmdD1wLngrJ3B4Jzt0aGlzLmRpdi5zdHlsZS50b3A9cC55KydweCc7fX07CiAgICBGYWNlLnByb3RvdHlwZS5vblJlbW92ZT1mdW5jdGlvbigpe3RoaXMuZGl2LnJlbW92ZSgpO307CiAgICBtaz1uZXcgRmFjZSgpO21rLnBvcz1udWxsO21rLnNldE1hcChtYXApOwogICAgcmluZz1uZXcgZ29vZ2xlLm1hcHMuQ2lyY2xlKHttYXA6bWFwLHN0cm9rZUNvbG9yOicjOTllMmJmJyxzdHJva2VPcGFjaXR5Oi44LHN0cm9rZVdlaWdodDoxLGZpbGxDb2xvcjonIzk5ZTJiZicsZmlsbE9wYWNpdHk6LjEyLGNsaWNrYWJsZTpmYWxzZX0pOwogICAgaWYocGVuZGluZylzaG93LmFwcGx5KG51bGwscGVuZGluZyk7CiAgfTsKICB3aW5kb3cuc2hvdz1mdW5jdGlvbihsYXQsbG5nLGFjYyl7aWYoIW1hcCl7cGVuZGluZz1bbGF0LGxuZyxhY2NdO3JldHVybjt9aGlkZSgpO3ZhciBwPW5ldyBnb29nbGUubWFwcy5MYXRMbmcobGF0LGxuZyksZmlyc3Q9IW1rLnBvczttay5wb3M9cDttay5kcmF3KCk7cmluZy5zZXRDZW50ZXIocCk7cmluZy5zZXRSYWRpdXMoTWF0aC5tYXgoYWNjLDMpKTtpZihmaXJzdCl7bWFwLnNldFpvb20oMTcpO21hcC5zZXRDZW50ZXIocCk7fWVsc2UgaWYoZm9sbG93KW1hcC5wYW5UbyhwKTt9OwogIHdpbmRvdy5yZWNlbnRlcj1mdW5jdGlvbigpe2ZvbGxvdz10cnVlO2lmKG1rJiZtay5wb3MpbWFwLnBhblRvKG1rLnBvcyk7fTsKICB2YXIgcz1kb2N1bWVudC5jcmVhdGVFbGVtZW50KCdzY3JpcHQnKTtzLmFzeW5jPXRydWU7cy5zcmM9J2h0dHBzOi8vbWFwcy5nb29nbGVhcGlzLmNvbS9tYXBzL2FwaS9qcz9rZXk9JytLRVkrJyZjYWxsYmFjaz1pbml0Jztkb2N1bWVudC5ib2R5LmFwcGVuZENoaWxkKHMpOwp9ZWxzZXsKICBkb2N1bWVudC5ib2R5Lmluc2VydEFkamFjZW50SFRNTCgnYmVmb3JlZW5kJywiPGlmcmFtZSBpZD0nZicgc3R5bGU9J3Bvc2l0aW9uOmFic29sdXRlO2luc2V0OjA7d2lkdGg6MTAwJTtoZWlnaHQ6MTAwJTtib3JkZXI6MDtwb2ludGVyLWV2ZW50czpub25lJyByZWZlcnJlcnBvbGljeT0nbm8tcmVmZXJyZXItd2hlbi1kb3duZ3JhZGUnPjwvaWZyYW1lPjxkaXYgY2xhc3M9J2t2JyBpZD0naycgc3R5bGU9J2xlZnQ6NTAlO3RvcDpjYWxjKDUwJSAtIDEycHgpO2Rpc3BsYXk6bm9uZSc+PGltZyBzcmM9JyIrRkFDRSsiJz48L2Rpdj48YnV0dG9uIGNsYXNzPSd6JyBzdHlsZT0ndG9wOjEwcHgnIG9uY2xpY2s9J3pvb20oMSknPis8L2J1dHRvbj48YnV0dG9uIGNsYXNzPSd6JyBzdHlsZT0ndG9wOjU4cHgnIG9uY2xpY2s9J3pvb20oLTEpJz4mbWludXM7PC9idXR0b24+Iik7CiAgdmFyIHo9MTcsbGFzdHE9bnVsbCxhdD0wOwogIGZ1bmN0aW9uIGxvYWQoKXtkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnZicpLnNyYz0naHR0cHM6Ly9tYXBzLmdvb2dsZS5jb20vbWFwcz9xPScrbGFzdHFbMF0rJywnK2xhc3RxWzFdKycmej0nK3orJyZvdXRwdXQ9ZW1iZWQnO30KICB3aW5kb3cuc2hvdz1mdW5jdGlvbihsYXQsbG5nLGFjYyl7dmFyIG1vdmVkPSFsYXN0cXx8TWF0aC5hYnMobGF0LWxhc3RxWzBdKT4wLjAwMDF8fE1hdGguYWJzKGxuZy1sYXN0cVsxXSk+MC4wMDAxO2xhc3RxPVtsYXQsbG5nXTtoaWRlKCk7ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2snKS5zdHlsZS5kaXNwbGF5PSdibG9jayc7aWYobW92ZWR8fERhdGUubm93KCktYXQ+NjAwMDApe2F0PURhdGUubm93KCk7bG9hZCgpO319OwogIHdpbmRvdy56b29tPWZ1bmN0aW9uKGQpe3o9TWF0aC5taW4oMjEsTWF0aC5tYXgoMyx6K2QpKTtpZihsYXN0cSlsb2FkKCk7fTsKICB3aW5kb3cucmVjZW50ZXI9ZnVuY3Rpb24oKXtpZihsYXN0cSlsb2FkKCk7fTsKfQo8L3NjcmlwdD48L2JvZHk+PC9odG1sPgo=");        // Bear's Google-Maps page (srcdoc)
+var LOCK_WORDS=["chicken","mutton","red apple","beyimm","hatunem"];
+var COLORS={KITTEN:{code:"HSZUZJ",node:"NODE  B"},BEAR:{code:"ZZIBZM",node:"NODE  A"}};
+var ROLE="BEAR";          // this page is fixed to one side
+var GATE_PASS="ZZIBZM";     // entry password for this page
+// Shared relay both pages must point at. Leave "" to use this page's own host at /ws,
+// or set it to your relay, e.g. "wss://relay.example.com/ws". BEAR and KITTEN MUST use the same one.
+var RELAY="";
+
+var $=function(id){return document.getElementById(id);};
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+function enc(s){return new TextEncoder().encode(s);}
+function dec(b){return new TextDecoder().decode(b);}
+function b64(buf){var b=new Uint8Array(buf),s="";for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s);}
+function unb64(s){var raw=atob(s),b=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)b[i]=raw.charCodeAt(i);return b;}
+function randId(){var b=new Uint8Array(12);crypto.getRandomValues(b);return b64(b);}
+
+var NS="kv_bear_";
+var store={
+  get:function(k,d){try{var v=localStorage.getItem(NS+k);return v==null?d:v;}catch(e){return d;}},
+  set:function(k,v){try{localStorage.setItem(NS+k,v);}catch(e){}},
+  del:function(k){try{localStorage.removeItem(NS+k);}catch(e){}},
+  json:function(k,d){try{var v=localStorage.getItem(NS+k);return v==null?d:JSON.parse(v);}catch(e){return d;}}
+};
+
+var S={                 // live state
+  role:null, bear:false, tab:1,
+  ws:null, wsReady:false, retry:0, retryTimer:null,
+  peerPresent:false, ch:null /*AES key*/, chReady:false, sas:null, awaitingVerify:false,
+  myPriv:null, myPubRaw:null, myPubB64:null, peerPubB64:null,
+  unlocked:false, draft:"", info:"", error:"",
+  sharing:false, watchId:null, lastFix:null, lastSent:0,
+  kittenPlace:null, kittenVia:"", kittenSeen:0, mapWin:null, seenIds:{}
+};
+
+/* ---------------- config ---------------- */
+function cfg(){ return {
+  relay: store.get("relay", defaultRelay()),
+  pair:  store.get("pair",""),
+  mapsKey: store.get("mapskey","")
+}; }
+function defaultRelay(){
+  if(RELAY)return RELAY;
+  var p=location.protocol==="https:"?"wss://":"ws://";
+  var host=location.host||"localhost:8800";
+  return p+host+"/ws";
+}
+
+/* ---------------- gate + boot ---------------- */
+function boot(){
+  var gf=$("gateFace"); if(gf)gf.src=FACE;
+  var inp=$("gatepass"), go=$("gatego"), err=$("gateerr");
+  function attempt(){
+    if(inp.value===GATE_PASS){ $("gate").classList.add("hidden"); startApp(ROLE); }
+    else{ err.textContent="Wrong password."; inp.value=""; var g=$("gate"); g.classList.remove("shake"); void g.offsetWidth; g.classList.add("shake"); inp.focus(); }
+  }
+  go.onclick=attempt;
+  inp.onkeydown=function(e){ if(e.key==="Enter")attempt(); };
+  setTimeout(function(){inp.focus();},60);
+}
+function startApp(role){
+  S.role=role; S.bear=(role==="BEAR"); S.tab=0;
+  S.sharing=!S.bear&&store.get("sharing","0")==="1";
+  S.kittenPlace=store.json("kplace",null); S.kittenVia=store.get("kvia",""); S.kittenSeen=+store.get("kseen",0);
+  $("app").classList.remove("hidden");
+  $("logo").src=FACE;
+  $("code").textContent=COLORS[role].code;
+  $("node").textContent=COLORS[role].node;
+  $("role").textContent=role;
+  document.title="KIZILVOX "+role;
+  loadIdentity().then(function(){ draw(); connect(); if(S.sharing)startSharing(); });
+}
+
+/* ---------------- identity keys (ECDH P-256, persistent) ---------------- */
+function loadIdentity(){
+  var saved=store.json("ident_"+S.role,null);
+  if(saved){
+    return Promise.all([
+      crypto.subtle.importKey("jwk",saved.priv,{name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]),
+      Promise.resolve(saved.pub)
+    ]).then(function(r){ S.myPriv=r[0]; S.myPubB64=r[1]; S.myPubRaw=unb64(r[1]); });
+  }
+  return crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]).then(function(kp){
+    return Promise.all([
+      crypto.subtle.exportKey("jwk",kp.privateKey),
+      crypto.subtle.exportKey("raw",kp.publicKey)
+    ]).then(function(x){
+      var pubB64=b64(x[1]);
+      store.set("ident_"+S.role,JSON.stringify({priv:x[0],pub:pubB64}));
+      S.myPriv=kp.privateKey; S.myPubB64=pubB64; S.myPubRaw=x[1];
+    });
+  });
+}
+
+/* ---------------- relay connection ---------------- */
+function roomId(){
+  // Both sides derive the same room from the shared pair code; relay never sees the code itself in the clear beyond this hash.
+  var pair=cfg().pair.trim();
+  if(!pair)return null;
+  return crypto.subtle.digest("SHA-256",enc("kizilvox-room:"+pair)).then(function(h){return b64(h).replace(/[^A-Za-z0-9]/g,"").slice(0,24);});
+}
+function connect(){
+  if(!cfg().pair.trim()){ S.info="Set a shared Pair code in Settings on both phones to connect."; draw(); return; }
+  disconnectWs(true);
+  var url=cfg().relay;
+  roomId().then(function(room){
+    if(!room)return;
+    var ws;
+    try{ ws=new WebSocket(url); }catch(e){ S.info="Bad relay address. Check Settings."; draw(); return; }
+    S.ws=ws;
+    S.info="Connecting to relay…"; draw();
+    ws.onopen=function(){ S.wsReady=true; S.retry=0; ws.send(JSON.stringify({t:"join",room:room,role:S.role})); S.info="Waiting for "+peer()+"…"; draw(); };
+    ws.onmessage=function(ev){ onRelay(ev.data); };
+    ws.onclose=function(){ if(S.ws!==ws)return; S.wsReady=false; S.peerPresent=false; S.chReady=false; S.ch=null; S.awaitingVerify=false;
+      scheduleRetry(); draw(); };
+    ws.onerror=function(){ try{ws.close();}catch(e){} };
+  });
+}
+function scheduleRetry(){
+  if(S.retryTimer)clearTimeout(S.retryTimer);
+  var wait=Math.min(10000,800*Math.pow(1.6,Math.min(S.retry,6)));
+  S.retry++; S.info="Relay offline. Reconnecting…";
+  S.retryTimer=setTimeout(function(){ if(cfg().pair.trim())connect(); },wait);
+}
+function disconnectWs(silent){
+  if(S.retryTimer){clearTimeout(S.retryTimer);S.retryTimer=null;}
+  var ws=S.ws; S.ws=null; S.wsReady=false; S.peerPresent=false; S.chReady=false; S.ch=null; S.awaitingVerify=false; S.sas=null;
+  if(ws){try{ws.onclose=null;ws.close();}catch(e){}}
+  if(!silent){S.info="Disconnected.";draw();}
+}
+function relaySend(obj){ if(S.ws&&S.wsReady){try{S.ws.send(JSON.stringify(obj));}catch(e){}} }
+
+function onRelay(raw){
+  var m; try{m=JSON.parse(raw);}catch(e){return;}
+  if(m.t==="peer"){
+    S.peerPresent=!!m.present;
+    if(S.peerPresent){ beginHandshake(); }
+    else { S.chReady=false; S.ch=null; S.awaitingVerify=false; S.sas=null; S.info="Waiting for "+peer()+"…"; }
+    draw(); return;
+  }
+  if(m.t==="full"){ S.info="That pair code is already in use by two devices."; draw(); return; }
+  if(m.t==="hello"){ onHello(m); return; }
+  if(m.t==="env"){ onEnvelope(m); return; }
+}
+
+/* ---------------- E2E handshake ---------------- */
+function beginHandshake(){
+  // Send our public key. Both sides do this; lower pubkey initiates nothing special — order-independent.
+  relaySend({t:"hello",pub:S.myPubB64});
+}
+function onHello(m){
+  if(!m.pub)return;
+  S.peerPubB64=m.pub;
+  var peerPub=unb64(m.pub);
+  crypto.subtle.importKey("raw",peerPub,{name:"ECDH",namedCurve:"P-256"},false,[]).then(function(pk){
+    return crypto.subtle.deriveBits({name:"ECDH",public:pk},S.myPriv,256);
+  }).then(function(bits){
+    // HKDF-SHA256 → AES-256-GCM key
+    return crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]);
+  }).then(function(hk){
+    return crypto.subtle.deriveKey(
+      {name:"HKDF",hash:"SHA-256",salt:enc("kizilvox"),info:enc("chat")},
+      hk,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+  }).then(function(key){
+    S.ch=key;
+    return sasOf(S.myPubB64,S.peerPubB64);
+  }).then(function(sas){
+    S.sas=sas;
+    var pinned=store.get("peerpub_"+S.role,"");
+    if(pinned && pinned===S.peerPubB64){ S.chReady=true; S.awaitingVerify=false; S.info="Connected to "+peer()+" • end-to-end encrypted"; afterReady(); }
+    else { S.awaitingVerify=true; S.chReady=false; }
+    draw();
+  }).catch(function(){ S.info="Secure handshake failed. Check that both phones use the same version."; draw(); });
+}
+function sasOf(a,b){
+  var lo=a<b?a:b, hi=a<b?b:a;
+  return crypto.subtle.digest("SHA-256",enc(lo+"|"+hi)).then(function(h){
+    var v=new Uint8Array(h), n=((v[0]<<16)|(v[1]<<8)|v[2])%1000000;
+    return ("000000"+n).slice(-6);
+  });
+}
+function confirmVerify(){
+  store.set("peerpub_"+S.role,S.peerPubB64);
+  S.chReady=true; S.awaitingVerify=false; S.info="Connected to "+peer()+" • end-to-end encrypted";
+  afterReady(); draw();
+}
+function rejectVerify(){ S.awaitingVerify=false; store.del("peerpub_"+S.role); disconnectWs(false); }
+function afterReady(){ if(!S.bear&&S.sharing&&S.lastFix)pushFix(true); }
+
+/* ---------------- encrypted messages ---------------- */
+function sendSecure(payload){
+  if(!S.ch||!S.chReady)return Promise.resolve(false);
+  var iv=new Uint8Array(12); crypto.getRandomValues(iv);
+  var data=enc(JSON.stringify(payload));
+  return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},S.ch,data).then(function(ct){
+    relaySend({t:"env",iv:b64(iv),ct:b64(ct)}); return true;
+  }).catch(function(){return false;});
+}
+function onEnvelope(m){
+  if(!S.ch){return;}
+  var iv=unb64(m.iv), ct=unb64(m.ct);
+  crypto.subtle.decrypt({name:"AES-GCM",iv:iv},S.ch,ct).then(function(buf){
+    var p; try{p=JSON.parse(dec(buf));}catch(e){return;}
+    if(!S.chReady){ /* trust on first verified key only */ return; }
+    handlePayload(p);
+  }).catch(function(){ /* not for us / tampered */ });
+}
+function handlePayload(p){
+  if(p.k==="text"){
+    if(S.seenIds[p.id])return; S.seenIds[p.id]=1;
+    addMsg(p.text,false,p.id,p.t||Date.now());
+    sendSecure({k:"receipt",id:p.id});
+    if(S.tab===0&&S.unlocked)draw();
+    return;
+  }
+  if(p.k==="receipt"){ markReceipt(p.id); if(S.tab===0&&S.unlocked)draw(); return; }
+  if(p.k==="loc"){ if(S.bear)located(p.lat,p.lon,p.acc,p.t,"internet"); return; }
+}
+
+/* ---------------- chat history (local, per role) ---------------- */
+function history(){ return store.json("hist_"+S.role,[]); }
+function saveHistory(h){ store.set("hist_"+S.role,JSON.stringify(h.slice(-500))); }
+function addMsg(text,mine,id,time){
+  var h=history(); h.push({text:text,out:!!mine,id:id,time:time||Date.now(),ok:false}); saveHistory(h);
+}
+function markReceipt(id){ var h=history(); for(var i=h.length-1;i>=0;i--)if(h[i].id===id&&h[i].out){h[i].ok=true;break;} saveHistory(h); }
+
+function sendText(){
+  var inp=$("entry"); if(!inp)return;
+  var val=inp.value.trim(); if(!val)return;
+  if(!S.unlocked){
+    S.draft=""; inp.value="";
+    if(LOCK_WORDS.indexOf(val.toLowerCase())>=0){ S.unlocked=true; draw(); }
+    else { var em=$("emblem"); if(em){em.textContent="🐻"; em.animate?em.animate([{transform:"rotate(0)"},{transform:"rotate(-18deg)"},{transform:"rotate(18deg)"},{transform:"rotate(0)"}],{duration:1000}):0;} }
+    return;
+  }
+  if(!S.chReady){ toast("Not connected. Open Settings."); return; }
+  var id=randId();
+  addMsg(val,true,id,Date.now());
+  sendSecure({k:"text",id:id,text:val,t:Date.now()});
+  S.draft=""; draw();
+}
+
+/* ---------------- live location (KITTEN) ---------------- */
+function startSharing(){
+  if(S.bear||!S.sharing)return;
+  if(!("geolocation" in navigator)){ toast("This browser has no location support."); S.sharing=false; store.set("sharing","0"); draw(); return; }
+  if(S.watchId!=null)return;
+  try{
+    S.watchId=navigator.geolocation.watchPosition(function(pos){
+      var c=pos.coords;
+      var fix={lat:c.latitude,lon:c.longitude,acc:c.accuracy||50,t:pos.timestamp||Date.now()};
+      if(S.lastFix && fix.acc>S.lastFix.acc*3 && fix.t-S.lastFix.t<20000)return;
+      S.lastFix=fix; pushFix(false); if(S.tab===1)draw();
+    },function(err){
+      if(err.code===1){ S.sharing=false; store.set("sharing","0"); toast("Location permission denied."); draw(); }
+    },{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+  }catch(e){ S.sharing=false; store.set("sharing","0"); }
+}
+function stopSharing(){ if(S.watchId!=null){try{navigator.geolocation.clearWatch(S.watchId);}catch(e){}S.watchId=null;} }
+function pushFix(now){
+  if(S.bear||!S.sharing||!S.lastFix||!S.chReady)return;
+  var t=Date.now();
+  if(now||t-S.lastSent>=3000){ S.lastSent=t; sendSecure({k:"loc",lat:S.lastFix.lat,lon:S.lastFix.lon,acc:S.lastFix.acc,t:S.lastFix.t}); }
+}
+
+/* ---------------- live map (BEAR) ---------------- */
+function located(lat,lon,acc,time,via){
+  if(S.bear!==true)return;
+  if(typeof lat!=="number"||typeof lon!=="number"||lat<-90||lat>90||lon<-180||lon>180)return;
+  if(S.kittenPlace && S.kittenPlace.t>time+60000)return;
+  S.kittenPlace={lat:lat,lon:lon,acc:acc||30,t:time||Date.now()}; S.kittenVia=via; S.kittenSeen=Date.now();
+  store.set("kplace",JSON.stringify(S.kittenPlace)); store.set("kvia",via); store.set("kseen",""+S.kittenSeen);
+  showOnMap(); if(S.tab===1)updateMapFoot();
+}
+function showOnMap(){
+  if(S.mapWin&&S.kittenPlace){ try{ S.mapWin.postMessage({kv:"show",lat:S.kittenPlace.lat,lng:S.kittenPlace.lon,acc:S.kittenPlace.acc},"*"); }catch(e){} }
+}
+
+/* ---------------- UI ---------------- */
+function peer(){ return S.bear?"KITTEN":"BEAR"; }
+function tabs(){ return S.bear?["Chat","Map","Settings"]:["Chat","Location","Settings"]; }
+function linked(){ return S.chReady; }
+
+function draw(){
+  var net=$("net");
+  net.textContent=(linked()?"● LINKED":S.awaitingVerify?"◌ VERIFY":S.peerPresent?"◌ PAIRING":S.wsReady?"○ WAITING":"○ OFFLINE")+"\n"+peer();
+  net.className="net mono"+(linked()?" up":"");
+  var nav=$("nav"); nav.innerHTML="";
+  tabs().forEach(function(name,i){ var b=el("button",i===S.tab?"on":"",name); b.onclick=function(){go(i);}; nav.appendChild(b); });
+  var r=$("scroll"); r.innerHTML=""; r.style.display="block";
+  if(S.error){ r.appendChild(line("redline",S.error)); }
+  if(S.tab===0)drawChat(r); else if(S.tab===2)drawSettings(r); else if(S.bear)drawMap(r); else drawLocation(r);
+  if(S.tab===0&&S.unlocked){ r.scrollTop=r.scrollHeight; }
+}
+function go(i){ if(S.tab===0&&i!==0){S.unlocked=false;S.draft="";} S.tab=i; if(S.bear&&i===1)S.needMap=true; draw(); if(S.bear&&i===1)mountMap(); }
+
+function line(cls,txt){ var e=el("div",cls); e.textContent=txt; return e; }
+function tagline(txt){ return line("tag mono",txt); }
+function btn(txt,bright,fn){ var b=el("button","b"+(bright?" bright":""),txt); b.onclick=fn; return b; }
+function addBtn(r,txt,bright,fn){ r.appendChild(btn(txt,bright,fn)); r.appendChild(spacer(10)); }
+function spacer(h){ var e=el("div"); e.style.height=h+"px"; return e; }
+function pairBtns(r,a,b){ var w=el("div","pair"); w.appendChild(a); w.appendChild(b); r.appendChild(w); }
+
+function drawChat(r){
+  if(S.awaitingVerify){ drawVerify(r); return; }
+  if(!S.unlocked){
+    var em=el("div","emblem","◉"); em.id="emblem"; r.appendChild(em);
+  } else {
+    var box=el("div","msgs");
+    var h=history();
+    if(h.length===0)box.appendChild(line("sub","No messages yet."));
+    h.forEach(function(m){
+      var card=el("div","msg "+(m.out?"me":"them"));
+      card.appendChild(document.createTextNode(m.text));
+      var meta=el("span","meta");
+      var hhmm=new Date(m.time).toTimeString().slice(0,5);
+      meta.textContent=hhmm+(m.out?(m.ok?"  • Received":"  • Unconfirmed"):"  • "+peer());
+      card.appendChild(meta); box.appendChild(card);
+    });
+    r.appendChild(box);
+  }
+  var c=el("div","composer");
+  if(S.unlocked){ var lk=btn("Lock",false,function(){S.unlocked=false;S.draft="";draw();}); lk.className="b lock"; c.appendChild(lk); }
+  var inp=el("input","f"); inp.id="entry"; inp.placeholder=S.unlocked?"Type a message…":"Type a message…";
+  inp.value=S.draft; inp.autocomplete="off"; inp.autocapitalize="sentences"; inp.setAttribute("enterkeyhint","send");
+  inp.oninput=function(){S.draft=inp.value;};
+  inp.onkeydown=function(e){ if(e.key==="Enter"){e.preventDefault();sendText();} };
+  c.appendChild(inp);
+  c.appendChild(btn("Send",true,sendText));
+  r.appendChild(c);
+  if(S.unlocked&&!linked())r.appendChild(hintConnect());
+  setTimeout(function(){var i=$("entry"); if(i&&S.unlocked)i.focus();},0);
+}
+function hintConnect(){ var b=btn("Connect in Settings",false,function(){go(2);}); var w=el("div");w.style.marginTop="10px";w.appendChild(b);return w; }
+
+function drawVerify(r){
+  r.appendChild(tagline("VERIFY  /  "+peer()));
+  r.appendChild(line("gold","Compare this code with the other phone, in person or over a trusted channel. Confirm only if they match exactly."));
+  var code=el("div"); code.className="mono"; code.style.cssText="font-size:40px;letter-spacing:.3em;text-align:center;margin:18px 0;color:var(--mint)";
+  code.textContent=S.sas||"……"; r.appendChild(code);
+  pairBtns(r,btn("Codes match",true,confirmVerify),btn("Reject",false,rejectVerify));
+  r.appendChild(line("sub","This pairs the two phones. You won't be asked again unless the other device's key changes."));
+}
+
+function drawLocation(r){           // KITTEN
+  r.appendChild(tagline("LIVE LOCATION  /  "+peer()));
+  var row=el("div","rowline");
+  var lab=el("div","grow ttl","Share live location"); row.appendChild(lab);
+  row.appendChild(btn(S.sharing?"On":"Off",S.sharing,toggleSharing));
+  r.appendChild(row);
+  if(S.sharing){
+    r.appendChild(line("pill","● SHARING WITH "+peer()));
+    if(S.lastFix){
+      r.appendChild(line("sub","Last fix "+new Date(S.lastFix.t).toTimeString().slice(0,5)+" • ±"+Math.round(S.lastFix.acc)+" m"+(linked()?" • sent to "+peer():" • will send when "+peer()+" connects")));
+    } else {
+      r.appendChild(line("sub","Waiting for a GPS fix… keep this page open. If the browser asks, allow location."));
+    }
+    r.appendChild(line("sub","BEAR sees this phone on Google Maps while this page is open and sharing is On. Tap Off to stop at once."));
+  } else {
+    r.appendChild(line("sub","Off. "+peer()+" cannot see this phone's location. Turning this on asks the browser for location permission."));
+  }
+  if(!linked())r.appendChild(hintConnect());
+}
+
+function drawMap(r){                 // BEAR
+  r.appendChild(tagline("LIVE LOCATION  /  "+peer()));
+  var holder=el("div"); holder.id="map"; r.appendChild(holder);
+  var foot=el("div","mapfoot"); foot.id="mapfoot"; r.appendChild(foot);
+  var row=el("div","pair");
+  row.appendChild(btn("Open in Google Maps",true,openExternal));
+  row.appendChild(btn("Centre",false,function(){ if(S.mapWin)try{S.mapWin.postMessage({kv:"recenter"},"*");}catch(e){} }));
+  r.appendChild(row);
+  addBtn(r,"Google Maps key",false,mapKeyDialog);
+  updateMapFoot();
+  mountMap();
+}
+function mountMap(){
+  var holder=$("map"); if(!holder)return;
+  holder.innerHTML="";
+  var fr=document.createElement("iframe");
+  fr.setAttribute("referrerpolicy","no-referrer-when-downgrade");
+  fr.srcdoc=MAP_PAGE.replace("__KEY__",cfg().mapsKey.replace(/[^A-Za-z0-9_-]/g,"")).replace("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxMDAgMTAwJz48Y2lyY2xlIGN4PSc1MCcgY3k9JzUwJyByPSc0NycgZmlsbD0nIzEwMjMyNicgc3Ryb2tlPScjOTllMmJmJyBzdHJva2Utd2lkdGg9JzUnLz48cGF0aCBkPSdNMjEgNDYgTDI0IDEzIEw0NiAzMSBaJyBmaWxsPScjZTNjMjg0Jy8+PHBhdGggZD0nTTc5IDQ2IEw3NiAxMyBMNTQgMzEgWicgZmlsbD0nI2UzYzI4NCcvPjxwYXRoIGQ9J00yNiAzOCBMMjggMjIgTDM5IDMxIFonIGZpbGw9JyNmZmFkOTYnLz48cGF0aCBkPSdNNzQgMzggTDcyIDIyIEw2MSAzMSBaJyBmaWxsPScjZmZhZDk2Jy8+PGVsbGlwc2UgY3g9JzUwJyBjeT0nNTcnIHJ4PSczMScgcnk9JzI2JyBmaWxsPScjZTNjMjg0Jy8+PGVsbGlwc2UgY3g9JzM4LjUnIGN5PSc1Mycgcng9JzQuOCcgcnk9JzYuNScgZmlsbD0nIzA4MTIxNScvPjxlbGxpcHNlIGN4PSc2MS41JyBjeT0nNTMnIHJ4PSc0LjgnIHJ5PSc2LjUnIGZpbGw9JyMwODEyMTUnLz48Y2lyY2xlIGN4PSc0MCcgY3k9JzUwLjUnIHI9JzEuNycgZmlsbD0nI2ZmZicvPjxjaXJjbGUgY3g9JzYzJyBjeT0nNTAuNScgcj0nMS43JyBmaWxsPScjZmZmJy8+PHBhdGggZD0nTTQ1LjUgNjIgTDU0LjUgNjIgTDUwIDY2LjUgWicgZmlsbD0nI2ZmYWQ5NicvPjxwYXRoIGQ9J001MCA2Ni41IFE0Ni41IDcyIDQyIDcwIE01MCA2Ni41IFE1My41IDcyIDU4IDcwJyBzdHJva2U9JyMwODEyMTUnIHN0cm9rZS13aWR0aD0nMicgZmlsbD0nbm9uZScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8+PHBhdGggZD0nTTMxIDYyIEwxMyA1OCBNMzEgNjYuNSBMMTMgNjggTTY5IDYyIEw4NyA1OCBNNjkgNjYuNSBMODcgNjgnIHN0cm9rZT0nIzA4MTIxNScgc3Ryb2tlLXdpZHRoPScxLjgnIHN0cm9rZS1saW5lY2FwPSdyb3VuZCcvPjwvc3ZnPg==",FACE);
+  holder.appendChild(fr);
+  fr.onload=function(){ S.mapWin=fr.contentWindow; setTimeout(showOnMap,300); };
+}
+function updateMapFoot(){
+  var f=$("mapfoot"); if(!f)return;
+  if(!S.kittenPlace){ f.className="mapfoot"; f.textContent="Waiting for "+peer()+". "+peer()+" must turn on Share live location and be connected."; return; }
+  var ago=Math.max(0,Math.floor((Date.now()-S.kittenSeen)/1000));
+  var age=ago<60?"just now":ago<3600?Math.floor(ago/60)+" min ago":ago<86400?Math.floor(ago/3600)+" h ago":Math.floor(ago/86400)+" d ago";
+  f.className="mapfoot"+(ago<120?" fresh":"");
+  f.textContent="Last update "+new Date(S.kittenPlace.t).toTimeString().slice(0,5)+" • "+age+" • via "+S.kittenVia+" • ±"+Math.round(S.kittenPlace.acc)+" m";
+}
+function openExternal(){
+  var p=S.kittenPlace;
+  var q=p?("https://www.google.com/maps/search/?api=1&query="+p.lat+","+p.lon):"https://www.google.com/maps";
+  window.open(q,"_blank","noopener");
+}
+function mapKeyDialog(){
+  var cur=cfg().mapsKey;
+  var v=prompt("Optional Google Maps JavaScript API key (starts with AIza). With a key the map is fully interactive and the kitten face sits exactly on the spot. Leave blank to use the basic Google map.",cur);
+  if(v===null)return;
+  v=v.trim();
+  if(v&&!/^[A-Za-z0-9_-]{20,100}$/.test(v)){ toast("That does not look like an API key."); return; }
+  store.set("mapskey",v); mountMap();
+}
+
+function drawSettings(r){
+  r.appendChild(tagline("PRIVATE LINK  /  "+peer()));
+  // Pair code
+  r.appendChild(line("ttl","Pair code"));
+  var pc=el("input","f"); pc.id="paircode"; pc.placeholder="Shared secret word or phrase"; pc.value=cfg().pair; pc.autocomplete="off";
+  r.appendChild(pc);
+  r.appendChild(line("sub","Both phones must use the exact same Pair code. Pick something private. It decides who you connect to."));
+  addBtn(r,"Save & connect",true,function(){
+    var val=$("paircode").value.trim();
+    if(!val){toast("Enter a pair code.");return;}
+    store.set("pair",val); S.error=""; connect();
+  });
+  // Relay
+  r.appendChild(tagline("RELAY SERVER"));
+  if(!S.info){} else r.appendChild(line("gold",S.info));
+  var showAdv=store.get("showrelay","0")==="1";
+  addBtn(r,showAdv?"Hide relay address":"Relay address (advanced)",false,function(){ store.set("showrelay",showAdv?"0":"1"); draw(); });
+  if(showAdv){
+    var rl=el("input","f"); rl.id="relayurl"; rl.value=cfg().relay; rl.placeholder="wss://your-server/ws"; rl.autocomplete="off";
+    r.appendChild(rl);
+    addBtn(r,"Save relay",false,function(){ var v=$("relayurl").value.trim(); if(!/^wss?:\/\//.test(v)){toast("Must start with wss://");return;} store.set("relay",v); connect(); });
+    r.appendChild(line("sub","Default is this page's own host at /ws. Change it only if the relay runs elsewhere. A page served over https needs a wss:// relay."));
+  }
+  if(linked()) pairBtns(r,btn("Disconnect",false,function(){disconnectWs(false);}),btn("Open chat",true,function(){go(0);}));
+  else if(cfg().pair.trim()) addBtn(r,"Reconnect",false,connect);
+
+  // Location (KITTEN only)
+  if(!S.bear){
+    r.appendChild(tagline("LOCATION"));
+    var row=el("div","rowline"); row.appendChild(el("div","grow ttl","Share live location"));
+    row.appendChild(btn(S.sharing?"On":"Off",S.sharing,toggleSharing)); r.appendChild(row);
+    r.appendChild(line("sub",S.sharing?"BEAR sees this phone on Google Maps while this page is open and connected.":"Off. BEAR cannot see this phone's location."));
+  }
+  // Pairing reset
+  r.appendChild(tagline("DEVICE"));
+  addBtn(r,"Forget peer & clear chat",false,function(){
+    if(!confirm("Disconnect and delete the local conversation and pairing on this phone?"))return;
+    store.del("peerpub_"+S.role); store.del("hist_"+S.role); store.del("kplace"); store.del("kvia"); store.del("kseen");
+    S.kittenPlace=null; S.unlocked=false; S.draft=""; disconnectWs(false);
+  });
+  r.appendChild(line("tag mono","Built for 🍎"));
+}
+
+function toggleSharing(){
+  if(S.bear)return;
+  S.sharing=!S.sharing; store.set("sharing",S.sharing?"1":"0");
+  if(S.sharing)startSharing(); else {stopSharing();S.lastFix=null;}
+  draw();
+}
+
+function toast(msg){
+  var t=el("div"); t.textContent=msg;
+  t.style.cssText="position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0c1d20;border:1px solid var(--edge);color:var(--text);padding:10px 16px;border-radius:12px;font-size:14px;z-index:60;max-width:80%;text-align:center";
+  document.body.appendChild(t); setTimeout(function(){t.remove();},2600);
+}
+
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="visible"){ if(cfg().pair.trim()&&!S.wsReady)connect(); if(S.sharing&&!S.bear)startSharing(); }
+});
+
+boot();
+</script>
+</body>
+</html>

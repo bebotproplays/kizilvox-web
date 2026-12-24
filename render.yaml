@@ -1,0 +1,8 @@
+# One free service that serves both pages AND the relay.
+services:
+  - type: web
+    name: kizilvox
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python web-relay.py --host 0.0.0.0
