@@ -23,7 +23,22 @@ Run in production with TLS (needed so phones can use GPS and a secure wss link):
 Or terminate TLS at nginx/Caddy and run this plain behind the proxy, proxying
 both  /  and  /ws  to this port.
 """
-import argparse, asyncio, http, json, os, pathlib, ssl, sys
+import argparse, asyncio, base64, http, json, os, pathlib, ssl, sys
+
+try:
+    from pywebpush import webpush, WebPushException
+except Exception:
+    webpush = None
+    WebPushException = Exception
+
+VAPID_PEM = None
+_vp = os.environ.get("VAPID_PRIVATE_KEY_B64", "")
+if _vp:
+    try:
+        VAPID_PEM = base64.b64decode(_vp).decode()
+    except Exception:
+        VAPID_PEM = None
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@kizilvox.app")
 
 try:
     import websockets
@@ -41,6 +56,15 @@ PAGES = {
     "/kitten": HERE / "kizilvox-kitten.html",
     "/kizilvox-kitten.html": HERE / "kizilvox-kitten.html",
 }
+# Static assets for the installable web app (service worker, manifest, icons).
+STATIC = {
+    "/sw.js": (HERE / "sw.js", "application/javascript"),
+    "/manifest.webmanifest": (HERE / "manifest.webmanifest", "application/manifest+json"),
+    "/icon-192.png": (HERE / "icon-192.png", "image/png"),
+    "/icon-512.png": (HERE / "icon-512.png", "image/png"),
+    "/icon-180.png": (HERE / "icon-180.png", "image/png"),
+}
+push_subs = {}      # room id -> { endpoint: subscription dict }   (survives socket close so push works when BEAR is closed)
 
 rooms = {}          # room id -> list of (websocket, role)
 watchers = {}       # room id -> set of watching websockets (BEAR standby)
@@ -61,6 +85,16 @@ async def health(path, request_headers):
     # Upgrade: websocket requests to the WS handler and never reaches here for those.
     if path.startswith("/ws"):
         return None
+    if path in STATIC:
+        fpath, ctype = STATIC[path]
+        try:
+            data = fpath.read_bytes()
+        except OSError:
+            return http.HTTPStatus.NOT_FOUND, [("Content-Type", "text/plain")], b"not found\n"
+        headers = [("Content-Type", ctype), ("Content-Length", str(len(data))), ("Cache-Control", "no-store")]
+        if path == "/sw.js":
+            headers.append(("Service-Worker-Allowed", "/"))
+        return http.HTTPStatus.OK, headers, data
     body = page_bytes(path)
     if body is not None:
         headers = [("Content-Type", "text/html; charset=utf-8"),
@@ -109,6 +143,32 @@ async def tell(ws, obj):
     except Exception:
         pass
 
+def _send_push(sub, payload):
+    """Returns True to keep the subscription, False to drop it (gone)."""
+    if webpush is None or not VAPID_PEM:
+        return True
+    try:
+        webpush(subscription_info=sub, data=payload,
+                vapid_private_key=VAPID_PEM, vapid_claims={"sub": VAPID_SUBJECT}, ttl=60)
+        return True
+    except WebPushException as e:
+        code = getattr(getattr(e, "response", None), "status_code", None)
+        return code not in (404, 410)
+    except Exception:
+        return True
+
+async def push_channel(room):
+    subs = push_subs.get(room)
+    if not subs:
+        return
+    payload = json.dumps({"room": room})
+    for endpoint, sub in list(subs.items()):
+        keep = await asyncio.to_thread(_send_push, sub, payload)
+        if not keep:
+            subs.pop(endpoint, None)
+    if not subs:
+        push_subs.pop(room, None)
+
 async def handler(ws):
     room = None
     try:
@@ -138,12 +198,22 @@ async def handler(ws):
                 await tell(ws, {"t": "peer", "present": other is not None})
                 if other is not None:
                     await tell(other, {"t": "peer", "present": True})
-                # Notify any watchers (BEAR in standby) that someone opened this channel.
-                for w in list(watchers.get(room, ())):
-                    if w is not ws:
-                        await tell(w, {"t": "knock", "room": room})
+                # Notify watchers that are connected right now (foreground banner).
+                live = [w for w in watchers.get(room, ()) if w is not ws]
+                for w in live:
+                    await tell(w, {"t": "knock", "room": room})
+                # If nobody is watching live (BEAR closed/backgrounded), send a push instead.
+                if not live:
+                    await push_channel(room)
             elif t == "watch":
                 set_watch(ws, msg.get("rooms"))
+            elif t == "subscribe":
+                sub = msg.get("sub"); roomlist = msg.get("rooms")
+                if isinstance(sub, dict) and isinstance(sub.get("endpoint"), str) and isinstance(roomlist, list):
+                    ep = sub["endpoint"]
+                    for r in roomlist:
+                        if isinstance(r, str) and 8 <= len(r) <= 64 and r.isalnum():
+                            push_subs.setdefault(r, {})[ep] = sub
             elif t in ("hello", "env"):
                 # Forward opaque handshake / encrypted payloads to the other side only.
                 if room is None:
