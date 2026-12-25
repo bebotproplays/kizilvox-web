@@ -43,6 +43,8 @@ PAGES = {
 }
 
 rooms = {}          # room id -> list of (websocket, role)
+watchers = {}       # room id -> set of watching websockets (BEAR standby)
+ws_watch = {}       # websocket -> set of room ids it watches (for cleanup)
 MAX_MSG = 64 * 1024 # a chat/location envelope is tiny; reject anything larger
 
 def page_bytes(path):
@@ -70,6 +72,30 @@ async def health(path, request_headers):
     if path == "/healthz":
         return http.HTTPStatus.OK, [("Content-Type", "text/plain")], b"ok\n"
     return http.HTTPStatus.NOT_FOUND, [("Content-Type", "text/plain")], b"not found\n"
+
+def set_watch(ws, roomlist):
+    old = ws_watch.get(ws, set())
+    for r in old:
+        w = watchers.get(r)
+        if w is not None:
+            w.discard(ws)
+            if not w:
+                watchers.pop(r, None)
+    fresh = set()
+    if isinstance(roomlist, list):
+        for r in roomlist:
+            if isinstance(r, str) and 8 <= len(r) <= 64 and r.isalnum():
+                watchers.setdefault(r, set()).add(ws)
+                fresh.add(r)
+    ws_watch[ws] = fresh
+
+def drop_watch(ws):
+    for r in ws_watch.pop(ws, set()):
+        w = watchers.get(r)
+        if w is not None:
+            w.discard(ws)
+            if not w:
+                watchers.pop(r, None)
 
 def peer_of(room, ws):
     for w, _ in rooms.get(room, []):
@@ -112,6 +138,12 @@ async def handler(ws):
                 await tell(ws, {"t": "peer", "present": other is not None})
                 if other is not None:
                     await tell(other, {"t": "peer", "present": True})
+                # Notify any watchers (BEAR in standby) that someone opened this channel.
+                for w in list(watchers.get(room, ())):
+                    if w is not ws:
+                        await tell(w, {"t": "knock", "room": room})
+            elif t == "watch":
+                set_watch(ws, msg.get("rooms"))
             elif t in ("hello", "env"):
                 # Forward opaque handshake / encrypted payloads to the other side only.
                 if room is None:
@@ -123,6 +155,7 @@ async def handler(ws):
     except Exception:
         pass
     finally:
+        drop_watch(ws)
         if room is not None and room in rooms:
             rooms[room] = [m for m in rooms[room] if m[0] is not ws]
             other = peer_of(room, ws)

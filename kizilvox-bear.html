@@ -176,7 +176,8 @@ var S={                 // live state
   unlocked:false, draft:"", info:"", error:"",
   sharing:false, watchId:null, lastFix:null, lastSent:0,
   kittenPlace:null, kittenVia:"", kittenSeen:0, mapWin:null, seenIds:{},
-  pc:null, call:"idle", localStream:null, remoteAudio:null, micPrompted:false, pendingOffer:null, iceQueue:[]
+  pc:null, call:"idle", localStream:null, remoteAudio:null, micPrompted:false, pendingOffer:null, iceQueue:[],
+  mode:"join", watchMap:null, knock:null
 };
 
 /* ---------------- config ---------------- */
@@ -214,8 +215,8 @@ function startApp(role){
   $("node").textContent=COLORS[role].node;
   $("role").textContent=role;
   document.title="KIZILVOX "+role;
-  requestMic();
-  loadIdentity().then(function(){ draw(); connect(); if(S.sharing)startSharing(); });
+  requestMic(); requestNotify();
+  loadIdentity().then(function(){ draw(); goWatch(); });
 }
 
 /* ---------------- identity keys (ECDH P-256, persistent) ---------------- */
@@ -240,12 +241,8 @@ function loadIdentity(){
 }
 
 /* ---------------- relay connection ---------------- */
-function roomId(){
-  // Both sides derive the same room from the shared pair code; relay never sees the code itself in the clear beyond this hash.
-  var pair=cfg().pair.trim();
-  if(!pair)return null;
-  return crypto.subtle.digest("SHA-256",enc("kizilvox-room:"+pair)).then(function(h){return b64(h).replace(/[^A-Za-z0-9]/g,"").slice(0,24);});
-}
+function hashRoom(name){ return crypto.subtle.digest("SHA-256",enc("kizilvox-room:"+name)).then(function(h){return b64(h).replace(/[^A-Za-z0-9]/g,"").slice(0,24);}); }
+function roomId(){ var pair=cfg().pair.trim(); if(!pair)return Promise.resolve(null); return hashRoom(pair); }
 function connect(){
   if(!cfg().pair.trim()){ S.info="Pick a channel in Settings (same one on both phones)."; draw(); return; }
   loadChannelState();
@@ -281,6 +278,7 @@ function relaySend(obj){ if(S.ws&&S.wsReady){try{S.ws.send(JSON.stringify(obj));
 
 function onRelay(raw){
   var m; try{m=JSON.parse(raw);}catch(e){return;}
+  if(m.t==="knock"){ onKnock(m.room); return; }
   if(m.t==="peer"){
     S.peerPresent=!!m.present;
     if(S.peerPresent){ beginHandshake(); }
@@ -510,12 +508,13 @@ function linked(){ return S.chReady; }
 
 function draw(){
   var net=$("net");
-  net.textContent=(linked()?"● LINKED":S.awaitingVerify?"◌ VERIFY":S.peerPresent?"◌ PAIRING":S.wsReady?"○ WAITING":"○ OFFLINE")+"\n"+peer();
+  net.textContent=(linked()?"● LINKED":S.awaitingVerify?"◌ VERIFY":S.peerPresent?"◌ PAIRING":(S.mode==="watch"&&S.wsReady)?"○ LISTENING":S.wsReady?"○ WAITING":"○ OFFLINE")+"\n"+peer();
   net.className="net mono"+(linked()?" up":"");
   var nav=$("nav"); nav.innerHTML="";
   tabs().forEach(function(name,i){ var b=el("button",i===S.tab?"on":"",name); b.onclick=function(){go(i);}; nav.appendChild(b); });
   var r=$("scroll"); r.innerHTML=""; r.style.display="block";
   if(S.error){ r.appendChild(line("redline",S.error)); }
+  if(S.knock&&S.mode==="watch"){ var kb=el("div","callbar"); kb.appendChild(line("st ring","\u260E  KITTEN is connecting on "+S.knock)); var kw=el("div","pair"); kw.appendChild(btn("Join "+S.knock,true,function(){joinChannel(S.knock);})); kw.appendChild(btn("Ignore",false,function(){S.knock=null;draw();})); kb.appendChild(kw); r.appendChild(kb); }
   if(S.tab===0)drawChat(r); else if(S.tab===2)drawSettings(r); else if(S.bear)drawMap(r); else drawLocation(r);
   if(S.tab===0&&S.unlocked){ r.scrollTop=r.scrollHeight; }
 }
@@ -633,14 +632,50 @@ function mapKeyDialog(){
   store.set("mapskey",v); mountMap();
 }
 
+/* ---------------- BEAR standby: watch all channels, notify on knock ---------------- */
+var WATCH_RETRY=null;
+function requestNotify(){ try{ if(window.Notification && Notification.permission==="default")Notification.requestPermission(); }catch(e){} }
+function notify(name){
+  try{ if(window.Notification && Notification.permission==="granted"){ var n=new Notification("KIZILVOX", {body:"KITTEN is connecting on "+name+". Tap to join.", tag:"kv-knock", renotify:true}); n.onclick=function(){ try{window.focus();}catch(e){} n.close(); joinChannel(name); }; } }catch(e){}
+  if(navigator.vibrate){try{navigator.vibrate([300,150,300]);}catch(e){}}
+}
+function channelHashes(){ var map={}; return Promise.all(CHANNELS.map(function(nm){ return hashRoom(nm).then(function(h){ map[h]=nm; }); })).then(function(){ return map; }); }
+function goWatch(){
+  S.mode="watch"; S.chReady=false; S.awaitingVerify=false; S.peerPresent=false;
+  disconnectWs(true);
+  channelHashes().then(function(map){
+    S.watchMap=map;
+    var ws; try{ ws=new WebSocket(cfg().relay); }catch(e){ S.info="Bad relay address. Check Settings."; draw(); return; }
+    S.ws=ws; S.info="Listening for a call on any channel\u2026"; draw();
+    ws.onopen=function(){ S.wsReady=true; S.retry=0; ws.send(JSON.stringify({t:"watch",rooms:Object.keys(map)})); draw(); };
+    ws.onmessage=function(ev){ onRelay(ev.data); };
+    ws.onclose=function(){ if(S.ws!==ws)return; S.wsReady=false; if(S.mode==="watch")scheduleWatchRetry(); draw(); };
+    ws.onerror=function(){ try{ws.close();}catch(e){} };
+  });
+}
+function scheduleWatchRetry(){ if(WATCH_RETRY)clearTimeout(WATCH_RETRY); WATCH_RETRY=setTimeout(function(){ if(S.mode==="watch"&&document.visibilityState!=="hidden")goWatch(); },3000); }
+function joinChannel(name){
+  if(CHANNELS.indexOf(name)<0)return;
+  if(WATCH_RETRY){clearTimeout(WATCH_RETRY);WATCH_RETRY=null;}
+  S.knock=null; S.mode="join"; store.set("pair",name); S.error=""; S.unlocked=false; S.draft="";
+  connect();
+}
+function onKnock(hash){
+  if(S.mode!=="watch")return;
+  var name=S.watchMap&&S.watchMap[hash]; if(!name)return;
+  S.knock=name; S.tab=0; notify(name); draw();
+}
+var CH_SUB="You're listening on all three channels. When KITTEN opens one you get a notification \u2014 tap Join. You can also tap a channel to open it yourself.";
+function pickChannel(name){ if(S.call!=="idle")endCall(true); joinChannel(name); }
+function onLeave(){ S.mode="watch"; disconnectWs(true); goWatch(); }
+function onReconnect(){ goWatch(); }
+
 function drawSettings(r){
   r.appendChild(tagline("CHANNEL  /  "+peer()));
-  r.appendChild(line("sub","Pick a channel. You connect to whoever is on the same channel \u2014 choose the same one on both phones."));
+  r.appendChild(line("sub",CH_SUB));
   CHANNELS.forEach(function(name){
-    var on=cfg().pair===name;
-    var b=btn(name+(on?"   \u2713":""),on,function(){
-      if(cfg().pair!==name){ if(S.call!=="idle")endCall(true); store.set("pair",name); S.error=""; S.unlocked=false; S.draft=""; connect(); }
-    });
+    var on=cfg().pair===name && (!S.bear || S.mode==="join");
+    var b=btn(name+(on?"   \u2713":""),on,function(){ pickChannel(name); });
     r.appendChild(b); r.appendChild(spacer(8));
   });
   // Relay
@@ -654,8 +689,8 @@ function drawSettings(r){
     addBtn(r,"Save relay",false,function(){ var v=$("relayurl").value.trim(); if(!/^wss?:\/\//.test(v)){toast("Must start with wss://");return;} store.set("relay",v); connect(); });
     r.appendChild(line("sub","Default is this page's own host at /ws. Change it only if the relay runs elsewhere. A page served over https needs a wss:// relay."));
   }
-  if(linked()) pairBtns(r,btn("Disconnect",false,function(){disconnectWs(false);}),btn("Open chat",true,function(){go(0);}));
-  else if(cfg().pair.trim()) addBtn(r,"Reconnect",false,connect);
+  if(linked()) pairBtns(r,btn("Disconnect",false,onLeave),btn("Open chat",true,function(){go(0);}));
+  else addBtn(r, S.bear?"Restart listening":"Reconnect", false, onReconnect);
 
   // Location (KITTEN only)
   if(!S.bear){
@@ -688,7 +723,7 @@ function toast(msg){
 }
 
 document.addEventListener("visibilitychange",function(){
-  if(document.visibilityState==="visible"){ if(cfg().pair.trim()&&!S.wsReady)connect(); if(S.sharing&&!S.bear)startSharing(); }
+  if(document.visibilityState==="visible"){ if(S.mode==="watch"&&!S.wsReady)goWatch(); else if(cfg().pair.trim()&&!S.wsReady)connect(); }
 });
 
 boot();
