@@ -115,6 +115,8 @@
   .callbar .st{font-size:15px;font-weight:700}
   .callbar .st.ring{color:var(--gold)}
   .callbar .st.on{color:var(--mint)}
+  .locline{font-size:12px;letter-spacing:.04em;color:var(--mint)}
+  .minibtn{border:1px solid var(--edge);background:var(--panel);color:var(--text);font-weight:700;font-size:12px;border-radius:9px;padding:6px 12px;min-height:34px}
   .hidden{display:none!important}
 </style>
 </head>
@@ -653,12 +655,13 @@ function drawSettings(r){
   if(linked()) pairBtns(r,btn("Disconnect",false,onLeave),btn("Open chat",true,function(){go(0);}));
   else addBtn(r, S.bear?"Restart listening":"Reconnect", false, onReconnect);
 
-  // Location: on by default, single off switch, with the "location on" indicator
-  r.appendChild(tagline("LOCATION"));
-  var lrow=el("div","rowline"); lrow.appendChild(el("div","grow ttl","Share live location"));
-  lrow.appendChild(btn(S.sharing?"On":"Off",S.sharing,toggleSharing)); r.appendChild(lrow);
-  if(S.sharing){ var ind=el("div","locind mono"); ind.appendChild(document.createElement("b")); ind.appendChild(document.createTextNode("location on")); r.appendChild(ind); }
-  r.appendChild(line("sub",S.sharing?"On. BEAR can see this phone while this page is open. Tap Off to stop.":"Off. BEAR cannot see this phone's location."));
+  // Location: one compact line — small status + a small off/on control (kept so the person can see/stop it)
+  var lrow=el("div","rowline");
+  var lab=el("div","grow"); lab.className="grow locline mono"; lab.textContent=(S.sharing?"\u25CF location on":"location off");
+  lrow.appendChild(lab);
+  var lt=el("button"); lt.className="minibtn"; lt.textContent=S.sharing?"Turn off":"Turn on"; lt.onclick=toggleSharing;
+  lrow.appendChild(lt);
+  r.appendChild(lrow);
   // Pairing reset
   r.appendChild(tagline("DEVICE"));
   addBtn(r,"Forget peer & clear chat",false,function(){
