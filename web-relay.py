@@ -65,6 +65,7 @@ STATIC = {
     "/icon-180.png": (HERE / "icon-180.png", "image/png"),
 }
 push_subs = {}      # room id -> { endpoint: subscription dict }   (survives socket close so push works when BEAR is closed)
+push_names = {}     # room id -> channel display name (for the push body; the name is a public label, not a secret)
 
 rooms = {}          # room id -> list of (websocket, role)
 watchers = {}       # room id -> set of watching websockets (BEAR standby)
@@ -161,7 +162,7 @@ async def push_channel(room):
     subs = push_subs.get(room)
     if not subs:
         return
-    payload = json.dumps({"room": room})
+    payload = json.dumps({"room": room, "name": push_names.get(room, "")})
     for endpoint, sub in list(subs.items()):
         keep = await asyncio.to_thread(_send_push, sub, payload)
         if not keep:
@@ -212,9 +213,13 @@ async def handler(ws):
                 if isinstance(sub, dict) and isinstance(sub.get("endpoint"), str) and isinstance(roomlist, list):
                     ep = sub["endpoint"]
                     for r in roomlist:
-                        if isinstance(r, str) and 8 <= len(r) <= 64 and r.isalnum():
-                            push_subs.setdefault(r, {})[ep] = sub
-            elif t in ("hello", "env"):
+                        h = r.get("h") if isinstance(r, dict) else r
+                        name = r.get("n") if isinstance(r, dict) else None
+                        if isinstance(h, str) and 8 <= len(h) <= 64 and h.isalnum():
+                            push_subs.setdefault(h, {})[ep] = sub
+                            if isinstance(name, str) and len(name) <= 40:
+                                push_names[h] = name
+            elif t in ("hello", "env", "confirm"):
                 # Forward opaque handshake / encrypted payloads to the other side only.
                 if room is None:
                     continue

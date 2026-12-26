@@ -9,13 +9,11 @@ self.addEventListener('install',function(e){ self.skipWaiting(); });
 self.addEventListener('activate',function(e){ e.waitUntil(self.clients.claim()); });
 
 self.addEventListener('push',function(e){
-  var room=null; try{ room=(e.data&&e.data.json().room)||null; }catch(_){}
-  e.waitUntil(nameForHash(room).then(function(name){
-    var body=name?("KITTEN is connecting on "+name+". Tap to join."):"KITTEN is connecting. Tap to join.";
-    return self.registration.showNotification("KIZILVOX",{
-      body:body, tag:"kv-knock", renotify:true, data:{name:name},
-      icon:"/icon-192.png", badge:"/icon-192.png", vibrate:[300,150,300]
-    });
+  var name=null; try{ name=(e.data&&e.data.json().name)||null; }catch(_){}
+  var body=name?("KITTEN is connecting on "+name+". Tap to join."):"KITTEN is connecting. Tap to join.";
+  e.waitUntil(self.registration.showNotification("KIZILVOX",{
+    body:body, tag:"kv-knock", renotify:true, data:{name:name},
+    icon:"/icon-192.png", badge:"/icon-192.png", vibrate:[300,150,300]
   }));
 });
 
