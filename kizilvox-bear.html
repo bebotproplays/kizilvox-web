@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#081215">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
@@ -41,6 +41,10 @@
   .id .net.up{color:var(--mint)}
 
   #scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:3px 17px 12px}
+  #chattop{flex:0 0 auto}
+  #chattop:not(:empty){padding:8px 17px 2px}
+  #chattop .callbar{margin:0}
+  #chatbar:not(:empty){flex:0 0 auto;padding:8px 17px 10px;border-top:1px solid var(--edge);background:var(--bg)}
   .nav{display:flex;gap:7px;padding:9px 11px;background:var(--nav)}
   .nav button{flex:1;border:1px solid var(--edge);background:var(--panel);color:var(--text);
     font-weight:700;font-size:14px;border-radius:12px;min-height:48px;padding:8px}
@@ -71,7 +75,7 @@
   .msg.them{align-self:flex-start;background:var(--panel);border:1px solid var(--edge)}
   .msg.me{align-self:flex-end;background:#1c473c;border:1px solid #487866}
 
-  .composer{display:flex;gap:8px;align-items:center;margin-top:10px}
+  .composer{display:flex;gap:8px;align-items:center;margin:0}
   .composer input{margin:0}
   .composer button{flex:0 0 auto;width:auto;padding:0 18px}
   .composer button.lock{padding:0 12px}
@@ -138,7 +142,9 @@
     <div class="who"><div class="tag mono" id="node"></div><div class="role" id="role"></div></div>
     <div class="net mono" id="net"></div>
   </div>
+  <div id="chattop"></div>
   <div id="scroll"></div>
+  <div id="chatbar"></div>
   <div class="nav" id="nav"></div>
 </div>
 
@@ -440,7 +446,12 @@ function showOnMap(){
 }
 
 /* ---------------- voice call (WebRTC, signalled end-to-end through the relay) ---------------- */
-var RTC_CONFIG={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]};
+var RTC_CONFIG={iceServers:[
+  {urls:"stun:stun.l.google.com:19302"},
+  {urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",credential:"openrelayproject"},
+  {urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"},
+  {urls:"turns:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"}
+]};
 function requestMic(){
   if(S.micPrompted||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
   S.micPrompted=true;
@@ -523,11 +534,15 @@ function draw(){
   net.className="net mono"+(linked()?" up":"");
   var nav=$("nav"); nav.innerHTML="";
   tabs().forEach(function(name,i){ var b=el("button",i===S.tab?"on":"",name); b.onclick=function(){go(i);}; nav.appendChild(b); });
+  var top=$("chattop"), bar=$("chatbar"); top.innerHTML=""; bar.innerHTML="";
   var r=$("scroll"); r.innerHTML=""; r.style.display="block";
   if(S.error){ r.appendChild(line("redline",S.error)); }
-  if(S.knock&&S.mode==="watch"){ var kb=el("div","callbar"); kb.appendChild(line("st ring","\u260E  KITTEN is connecting on "+S.knock)); var kw=el("div","pair"); kw.appendChild(btn("Join "+S.knock,true,function(){joinChannel(S.knock);})); kw.appendChild(btn("Ignore",false,function(){S.knock=null;draw();})); kb.appendChild(kw); r.appendChild(kb); }
-  if(S.tab===0)drawChat(r); else if(S.tab===2)drawSettings(r); else if(S.bear)drawMap(r); else drawLocation(r);
+  if(S.knock&&S.mode==="watch"){ var kb=el("div","callbar"); kb.appendChild(line("st ring","\u260E  KITTEN is connecting on "+S.knock)); var kw=el("div","pair"); kw.appendChild(btn("Join "+S.knock,true,function(){joinChannel(S.knock);})); kw.appendChild(btn("Ignore",false,function(){S.knock=null;draw();})); kb.appendChild(kw); top.appendChild(kb); }
+  if(S.tab===0 || S.call!=="idle") callBar(top);
+  if(S.tab===0){ drawChat(r); if(!S.awaitingVerify) drawComposer(bar); }
+  else if(S.tab===2)drawSettings(r); else drawMap(r);
   if(S.tab===0&&S.unlocked){ r.scrollTop=r.scrollHeight; }
+  fitVV();
 }
 function go(i){ if(S.tab===0&&i!==0){S.unlocked=false;S.draft="";} S.tab=i; if(S.bear&&i===1)S.needMap=true; draw(); if(S.bear&&i===1)mountMap(); }
 
@@ -540,9 +555,8 @@ function pairBtns(r,a,b){ var w=el("div","pair"); w.appendChild(a); w.appendChil
 
 function drawChat(r){
   if(S.awaitingVerify){ drawVerify(r); return; }
-  callBar(r);
   if(!S.unlocked){
-    var em=el("div","emblem","◉"); em.id="emblem"; r.appendChild(em);
+    var em=el("div","emblem","\u25C9"); em.id="emblem"; r.appendChild(em);
   } else {
     var box=el("div","msgs");
     var h=history();
@@ -552,23 +566,24 @@ function drawChat(r){
       card.appendChild(document.createTextNode(m.text));
       var meta=el("span","meta");
       var hhmm=new Date(m.time).toTimeString().slice(0,5);
-      meta.textContent=hhmm+(m.out?(m.ok?"  • Received":"  • Unconfirmed"):"  • "+peer());
+      meta.textContent=hhmm+(m.out?(m.ok?"  \u2022 Received":"  \u2022 Unconfirmed"):"  \u2022 "+peer());
       card.appendChild(meta); box.appendChild(card);
     });
     r.appendChild(box);
+    if(!linked())r.appendChild(hintConnect());
   }
-  var c=el("div","composer");
-  if(S.unlocked){ var lk=btn("Lock",false,function(){S.unlocked=false;S.draft="";draw();}); lk.className="b lock"; c.appendChild(lk); }
-  var inp=el("input","f"); inp.id="entry"; inp.placeholder=S.unlocked?"Type a message…":"Type a message…";
-  inp.value=S.draft; inp.autocomplete="off"; inp.autocapitalize="sentences"; inp.setAttribute("enterkeyhint","send");
-  inp.oninput=function(){S.draft=inp.value;};
-  inp.onkeydown=function(e){ if(e.key==="Enter"){e.preventDefault();sendText();} };
-  c.appendChild(inp);
-  c.appendChild(btn("Send",true,sendText));
-  r.appendChild(c);
-  if(S.unlocked&&!linked())r.appendChild(hintConnect());
-  setTimeout(function(){var i=$("entry"); if(i&&S.unlocked)i.focus();},0);
 }
+function drawComposer(c){
+  var row=el("div","composer");
+  if(S.unlocked){ var lk=btn("Lock",false,function(){S.unlocked=false;S.draft="";draw();}); lk.className="b lock"; row.appendChild(lk); }
+  var inp=el("input","f"); inp.id="entry"; inp.placeholder="Type a message\u2026"; inp.value=S.draft; inp.autocomplete="off"; inp.autocapitalize="sentences"; inp.setAttribute("enterkeyhint","send");
+  inp.oninput=function(){S.draft=inp.value;};
+  inp.onfocus=function(){ setTimeout(function(){ var sc=$("scroll"); if(sc)sc.scrollTop=sc.scrollHeight; },250); };
+  inp.onkeydown=function(e){ if(e.key==="Enter"){e.preventDefault();sendText();} };
+  row.appendChild(inp); row.appendChild(btn("Send",true,sendText));
+  c.appendChild(row);
+}
+
 function hintConnect(){ var b=btn("Connect in Settings",false,function(){go(2);}); var w=el("div");w.style.marginTop="10px";w.appendChild(b);return w; }
 
 function drawVerify(r){
@@ -776,6 +791,9 @@ document.addEventListener("visibilitychange",function(){
   if(document.visibilityState==="visible"){ if(S.mode==="watch"&&!S.wsReady)goWatch(); else if(cfg().pair.trim()&&!S.wsReady)connect(); }
 });
 
+function fitVV(){ var vv=window.visualViewport, app=$("app"); if(!vv||!app||app.classList.contains("hidden"))return; app.style.height=vv.height+"px"; app.style.transform=vv.offsetTop?("translateY("+vv.offsetTop+"px)"):""; }
+if(window.visualViewport){ visualViewport.addEventListener("resize",fitVV); visualViewport.addEventListener("scroll",fitVV); }
+window.addEventListener("orientationchange",function(){ setTimeout(fitVV,250); });
 boot();
 </script>
 </body>
