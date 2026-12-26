@@ -188,15 +188,14 @@ var S={                 // live state
   sharing:false, watchId:null, lastFix:null, lastSent:0,
   kittenPlace:null, kittenVia:"", kittenSeen:0, mapWin:null, seenIds:{},
   pc:null, call:"idle", localStream:null, remoteAudio:null, micPrompted:false, pendingOffer:null, iceQueue:[],
-  mode:"join", watchMap:null, knock:null, pskBits:null, pskFor:null, peerConfirm:null
+  mode:"join", watchMap:null, knock:null, devPriv:null, devPubB64:null, peerEphB64:null, peerDevB64:null, peerConfirm:null
 };
 
 /* ---------------- config ---------------- */
 function cfg(){ return {
   relay: store.get("relay", defaultRelay()),
   pair:  store.get("pair",""),
-  mapsKey: store.get("mapskey",""),
-  secret: store.get("secret","")
+  mapsKey: store.get("mapskey","")
 }; }
 function defaultRelay(){
   if(RELAY)return RELAY;
@@ -231,31 +230,35 @@ function startApp(role){
   draw(); connect();
 }
 
-/* ---------------- security: shared passphrase + ephemeral keys (forward secrecy) ---------------- */
-function hasSecret(){ return !!(cfg().secret && cfg().secret.trim().length); }
-function pskBits(){
-  var pass=cfg().secret;
-  if(S.pskBits && S.pskFor===pass) return Promise.resolve(S.pskBits);
-  return crypto.subtle.importKey("raw",enc(pass),"PBKDF2",false,["deriveBits"])
-    .then(function(k){ return crypto.subtle.deriveBits({name:"PBKDF2",salt:enc("kizilvox-psk-v1"),iterations:200000,hash:"SHA-256"},k,256); })
-    .then(function(bits){ S.pskBits=bits; S.pskFor=pass; return bits; });
+/* ---------------- security: bound device identity (pinned on first accept) + ephemeral keys ---------------- */
+function deviceKey(){
+  if(S.devPriv) return Promise.resolve();
+  var saved=store.json("devkey_"+S.role,null);
+  if(saved){ return crypto.subtle.importKey("jwk",saved.priv,{name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]).then(function(pk){ S.devPriv=pk; S.devPubB64=saved.pub; }); }
+  return crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]).then(function(kp){
+    return Promise.all([crypto.subtle.exportKey("jwk",kp.privateKey),crypto.subtle.exportKey("raw",kp.publicKey)]).then(function(x){
+      var pub=b64(x[1]); store.set("devkey_"+S.role,JSON.stringify({priv:x[0],pub:pub})); S.devPriv=kp.privateKey; S.devPubB64=pub;
+    });
+  });
 }
 function newEphemeral(){
   return crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]).then(function(kp){
     S.myPriv=kp.privateKey; return crypto.subtle.exportKey("raw",kp.publicKey);
-  }).then(function(raw){ S.myPubRaw=raw; S.myPubB64=b64(raw); });
+  }).then(function(raw){ S.myPubB64=b64(raw); });
 }
+function importEcdh(pub){ return crypto.subtle.importKey("raw",unb64(pub),{name:"ECDH",namedCurve:"P-256"},false,[]); }
+function devFingerprint(pub){ return crypto.subtle.digest("SHA-256",enc(pub)).then(function(h){ var v=new Uint8Array(h); return ("00000"+(v[0]*65536+v[1]*256+v[2]).toString(16)).slice(-6); }); }
+function pinnedDev(){ return store.get("peerdev_"+S.role+"_"+cfg().pair,""); }
 
 /* ---------------- relay connection ---------------- */
-function hashRoom(name){ return crypto.subtle.digest("SHA-256",enc("kizilvox-room-v2:"+cfg().secret+":"+name)).then(function(h){return b64(h).replace(/[^A-Za-z0-9]/g,"").slice(0,24);}); }
-function roomId(){ if(!hasSecret()||!cfg().pair.trim())return Promise.resolve(null); return hashRoom(cfg().pair); }
+function hashRoom(name){ return crypto.subtle.digest("SHA-256",enc("kizilvox-room-v2:"+name)).then(function(h){return b64(h).replace(/[^A-Za-z0-9]/g,"").slice(0,24);}); }
+function roomId(){ if(!cfg().pair.trim())return Promise.resolve(null); return hashRoom(cfg().pair); }
 function connect(){
-  if(!hasSecret()){ S.info="Set the shared secret passphrase in Settings (same on both phones)."; draw(); return; }
   if(!cfg().pair.trim()){ S.info="Pick a channel in Settings (same one on both phones)."; draw(); return; }
   loadChannelState();
   disconnectWs(true);
   var url=cfg().relay;
-  Promise.all([newEphemeral(), pskBits(), roomId()]).then(function(res){
+  Promise.all([deviceKey(), newEphemeral(), roomId()]).then(function(res){
     var room=res[2]; if(!room)return;
     var ws;
     try{ ws=new WebSocket(url); }catch(e){ S.info="Bad relay address. Check Settings."; draw(); return; }
@@ -270,7 +273,7 @@ function scheduleRetry(){
   if(S.retryTimer)clearTimeout(S.retryTimer);
   var wait=Math.min(10000,800*Math.pow(1.6,Math.min(S.retry,6)));
   S.retry++; S.info="Relay offline. Reconnecting\u2026";
-  S.retryTimer=setTimeout(function(){ if(hasSecret()&&cfg().pair.trim())connect(); },wait);
+  S.retryTimer=setTimeout(function(){ if(cfg().pair.trim())connect(); },wait);
 }
 function disconnectWs(silent){
   if(S.retryTimer){clearTimeout(S.retryTimer);S.retryTimer=null;}
@@ -296,19 +299,20 @@ function onRelay(raw){
   if(m.t==="env"){ onEnvelope(m); return; }
 }
 
-/* ---------------- E2E handshake: ECDH mixed with the passphrase; no data without the secret ---------------- */
-function beginHandshake(){ S.ch=null; S.chReady=false; S.peerConfirm=null; relaySend({t:"hello",pub:S.myPubB64}); }
+/* ---------------- E2E handshake: ephemeral + bound device key ---------------- */
+function beginHandshake(){ S.ch=null; S.chReady=false; S.peerConfirm=null; relaySend({t:"hello",eph:S.myPubB64,dev:S.devPubB64}); }
 function onHello(m){
-  if(!m.pub)return;
-  S.peerPubB64=m.pub;
-  var peerPub=unb64(m.pub);
+  if(!m.eph||!m.dev)return;
+  S.peerEphB64=m.eph; S.peerDevB64=m.dev;
+  var pin=pinnedDev();
+  if(pin && pin!==m.dev){ S.ch=null; S.info="Blocked: a different "+peer()+" device tried to connect. Only your paired device is allowed."; disconnectWs(true); draw(); return; }
   Promise.all([
-    crypto.subtle.importKey("raw",peerPub,{name:"ECDH",namedCurve:"P-256"},false,[]).then(function(pk){ return crypto.subtle.deriveBits({name:"ECDH",public:pk},S.myPriv,256); }),
-    pskBits()
+    importEcdh(m.eph).then(function(pk){ return crypto.subtle.deriveBits({name:"ECDH",public:pk},S.myPriv,256); }),
+    importEcdh(m.dev).then(function(pk){ return crypto.subtle.deriveBits({name:"ECDH",public:pk},S.devPriv,256); })
   ]).then(function(r){
-    var ecdh=new Uint8Array(r[0]), psk=new Uint8Array(r[1]);
-    var ikm=new Uint8Array(64); ikm.set(ecdh,0); ikm.set(psk,32);
-    var lo=S.myPubB64<S.peerPubB64?S.myPubB64:S.peerPubB64, hi=S.myPubB64<S.peerPubB64?S.peerPubB64:S.myPubB64;
+    var ephS=new Uint8Array(r[0]), devS=new Uint8Array(r[1]);
+    var ikm=new Uint8Array(64); ikm.set(ephS,0); ikm.set(devS,32);
+    var lo=S.myPubB64<S.peerEphB64?S.myPubB64:S.peerEphB64, hi=S.myPubB64<S.peerEphB64?S.peerEphB64:S.myPubB64;
     return crypto.subtle.digest("SHA-256",enc(lo+"|"+hi)).then(function(saltBuf){
       return crypto.subtle.importKey("raw",ikm,"HKDF",false,["deriveKey"]).then(function(hk){
         return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:new Uint8Array(saltBuf),info:enc("kizilvox-chat-"+cfg().pair)},hk,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
@@ -328,9 +332,14 @@ function verifyConfirm(m){
   if(S.chReady||!S.ch)return;
   var iv=unb64(m.iv), ct=unb64(m.ct);
   crypto.subtle.decrypt({name:"AES-GCM",iv:iv},S.ch,ct).then(function(buf){
-    if(dec(buf)==="KV-CONFIRM"){ S.chReady=true; S.info="Connected to "+peer()+" \u2022 end-to-end encrypted"; afterReady(); draw(); }
-    else { S.ch=null; S.info="Passphrase mismatch. Use the exact same secret on both phones."; draw(); }
-  }).catch(function(){ S.ch=null; S.info="Can't verify "+peer()+" \u2014 passphrase mismatch or tampering. Your data stayed private."; draw(); });
+    if(dec(buf)==="KV-CONFIRM"){
+      if(!pinnedDev()){
+        store.set("peerdev_"+S.role+"_"+cfg().pair, S.peerDevB64);
+        devFingerprint(S.peerDevB64).then(function(fp){ toast("Paired with "+peer()+" (device #"+fp+") \u2014 now the only one allowed"); });
+      }
+      S.chReady=true; S.info="Connected to "+peer()+" \u2022 end-to-end encrypted"; afterReady(); draw();
+    } else { S.ch=null; S.info="Verification failed."; draw(); }
+  }).catch(function(){ S.ch=null; S.info="Can't verify "+peer()+" \u2014 connection tampered. Your data stayed private."; draw(); });
 }
 function afterReady(){ if(!S.bear&&S.sharing&&S.lastFix)pushFix(true); }
 
@@ -614,11 +623,6 @@ function onLeave(){ disconnectWs(false); }
 function onReconnect(){ connect(); }
 
 function drawSettings(r){
-  r.appendChild(tagline("SECRET PASSPHRASE"));
-  var sp=el("input","f"); sp.id="secretfield"; sp.type="password"; sp.placeholder="Shared secret \u2014 same on both phones"; sp.value=cfg().secret; sp.autocomplete="off"; sp.autocapitalize="off"; sp.spellcheck=false;
-  r.appendChild(sp);
-  r.appendChild(line("sub", hasSecret()?"Set. Only phones with this exact passphrase can read your messages, calls or location \u2014 not the server, not anyone. Use a long, private one.":"Not set. Choose a long private passphrase you both agree on. This is the key to everything; nothing connects without it."));
-  addBtn(r,"Save passphrase",true,function(){ var v=$("secretfield").value; if(v.length<6){toast("Use at least 6 characters.");return;} store.set("secret",v); S.pskBits=null; S.error=""; toast("Saved"); onReconnect(); });
   r.appendChild(tagline("CHANNEL  /  "+peer()));
   r.appendChild(line("sub",CH_SUB));
   CHANNELS.forEach(function(name){
@@ -626,6 +630,14 @@ function drawSettings(r){
     var b=btn(name+(on?"   \u2713":""),on,function(){ pickChannel(name); });
     r.appendChild(b); r.appendChild(spacer(8));
   });
+  r.appendChild(tagline("PAIRED DEVICE  /  "+peer()));
+  if(pinnedDev()){
+    r.appendChild(line("sub","Bound to one "+peer()+" device on "+(cfg().pair||"this channel")+". Only that device can connect here \u2014 any other "+peer()+" device is blocked."));
+    addBtn(r,"Forget paired device",false,function(){ if(!confirm("Forget the paired "+peer()+" device? The next device to connect on "+cfg().pair+" becomes the new permanent one."))return; store.del("peerdev_"+S.role+"_"+cfg().pair); if(S.call!=="idle")endCall(true); toast("Forgotten \u2014 next connect re-pairs"); if(S.bear){S.mode="watch";goWatch();}else{disconnectWs(true);draw();} });
+  } else {
+    r.appendChild(line("sub","Not paired yet on "+(cfg().pair||"a channel")+". The first "+peer()+" device to connect and be accepted becomes the permanent one for this side."));
+  }
+
   // Relay
   r.appendChild(tagline("RELAY SERVER"));
   if(!S.info){} else r.appendChild(line("gold",S.info));
@@ -651,7 +663,7 @@ function drawSettings(r){
   r.appendChild(tagline("DEVICE"));
   addBtn(r,"Forget peer & clear chat",false,function(){
     if(!confirm("Disconnect and delete the local conversation and pairing on this phone?"))return;
-    if(S.call!=="idle")endCall(true); store.del("peerpub_"+S.role+"_"+cfg().pair); store.del("hist_"+S.role+"_"+cfg().pair); store.del("kplace_"+cfg().pair); store.del("kvia_"+cfg().pair); store.del("kseen_"+cfg().pair);
+    if(S.call!=="idle")endCall(true); store.del("peerdev_"+S.role+"_"+cfg().pair); store.del("hist_"+S.role+"_"+cfg().pair); store.del("kplace_"+cfg().pair); store.del("kvia_"+cfg().pair); store.del("kseen_"+cfg().pair);
     S.kittenPlace=null; S.unlocked=false; S.draft=""; disconnectWs(false);
   });
   r.appendChild(line("tag mono","Built for 🍎"));
