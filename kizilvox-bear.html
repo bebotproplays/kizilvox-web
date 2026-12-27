@@ -839,9 +839,25 @@ function drawSettings(r){
     if(S.call!=="idle")endCall(true); store.del("peerdev_"+S.role+"_"+cfg().pair); store.del("hist_"+S.role+"_"+cfg().pair); store.del("kplace_"+cfg().pair); store.del("kvia_"+cfg().pair); store.del("kseen_"+cfg().pair);
     S.kittenPlace=null; S.unlocked=false; S.draft=""; disconnectWs(false);
   });
+  addBtn(r,"Reset everything (start fresh)",false,resetAll);
+  r.appendChild(line("sub","Erases the pairing, this device\u2019s identity, all messages, settings and notifications on THIS phone. If a pair gets stuck, do this on both phones, then re-enter the password and pair fresh."));
   r.appendChild(line("tag mono","Built for 🍎"));
 }
 
+function resetAll(){
+  if(!confirm("Clear EVERYTHING on this phone?\n\nThis erases the pairing, this device's identity key, all messages, queued texts, settings and notifications. You'll re-enter the password and pair again from scratch."))return;
+  try{ var kill=[]; for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf(NS)===0)kill.push(k); } kill.forEach(function(k){ try{localStorage.removeItem(k);}catch(e){} }); }catch(e){}
+  try{
+    if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations){
+      navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(reg){
+        try{ if(reg.pushManager&&reg.pushManager.getSubscription) reg.pushManager.getSubscription().then(function(s){ if(s)try{s.unsubscribe();}catch(e){} }); }catch(e){}
+        try{ reg.unregister(); }catch(e){}
+      }); });
+    }
+    if(window.caches&&caches.keys) caches.keys().then(function(ks){ ks.forEach(function(k){ try{caches.delete(k);}catch(e){} }); });
+  }catch(e){}
+  setTimeout(function(){ try{location.reload();}catch(e){ try{location.href=location.pathname;}catch(_){} } }, 500);
+}
 function toggleSharing(){
   if(S.bear)return;
   S.sharing=!S.sharing; store.set("sharing",S.sharing?"1":"0");
