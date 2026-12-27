@@ -368,12 +368,13 @@ function onEnvelope(m){
 function handlePayload(p){
   if(p.k==="text"){
     if(S.seenIds[p.id])return; S.seenIds[p.id]=1;
-    addMsg(p.text,false,p.id,p.t||Date.now());
+    var tt=p.t||Date.now();
+    addMsg(p.text,false,p.id,tt);
     sendSecure({k:"receipt",id:p.id});
-    if(S.tab===0&&S.unlocked)draw();
+    if(S.tab===0&&S.unlocked){ if(!appendMsgBubble({text:p.text,out:false,id:p.id,time:tt,ok:false}))draw(); }
     return;
   }
-  if(p.k==="receipt"){ markReceipt(p.id); if(S.tab===0&&S.unlocked)draw(); return; }
+  if(p.k==="receipt"){ markReceipt(p.id); if(S.tab===0&&S.unlocked){ if(!markReceiptUI(p.id))draw(); } return; }
   if(p.k==="loc"){ if(S.bear)located(p.lat,p.lon,p.acc,p.t,"internet"); return; }
   if(p.k==="offer"){ onOffer(p); return; }
   if(p.k==="answer"){ onAnswer(p); return; }
@@ -399,10 +400,12 @@ function sendText(){
     return;
   }
   if(!S.chReady){ toast("Not connected. Open Settings."); return; }
-  var id=randId();
-  addMsg(val,true,id,Date.now());
-  sendSecure({k:"text",id:id,text:val,t:Date.now()});
-  S.draft=""; draw();
+  var id=randId(); var now=Date.now();
+  addMsg(val,true,id,now);
+  sendSecure({k:"text",id:id,text:val,t:now});
+  inp.value=""; S.draft="";
+  if(!appendMsgBubble({text:val,out:true,id:id,time:now,ok:false}))draw();
+  try{inp.focus();}catch(e){}
 }
 
 /* ---------------- live location (KITTEN) ---------------- */
@@ -549,21 +552,37 @@ function addBtn(r,txt,bright,fn){ r.appendChild(btn(txt,bright,fn)); r.appendChi
 function spacer(h){ var e=el("div"); e.style.height=h+"px"; return e; }
 function pairBtns(r,a,b){ var w=el("div","pair"); w.appendChild(a); w.appendChild(b); r.appendChild(w); }
 
+function metaText(m){
+  var hhmm=new Date(m.time).toTimeString().slice(0,5);
+  return hhmm+(m.out?(m.ok?"  \u2022 Received":"  \u2022 Unconfirmed"):"  \u2022 "+peer());
+}
+function msgCard(m){
+  var card=el("div","msg "+(m.out?"me":"them"));
+  if(m.out&&m.id)card.setAttribute("data-mid",m.id);
+  card.appendChild(document.createTextNode(m.text));
+  var meta=el("span","meta"); meta.textContent=metaText(m);
+  card.appendChild(meta); return card;
+}
+function appendMsgBubble(m){
+  var box=$("msgs"); if(!box)return false;
+  var ph=box.querySelector(".sub"); if(ph)ph.remove();
+  box.appendChild(msgCard(m));
+  var sc=$("scroll"); if(sc)sc.scrollTop=sc.scrollHeight;
+  return true;
+}
+function markReceiptUI(id){
+  var c=document.querySelector('#msgs [data-mid="'+id+'"]'); if(!c)return false;
+  var meta=c.querySelector(".meta"); if(meta){ meta.textContent=meta.textContent.slice(0,5)+"  \u2022 Received"; }
+  return true;
+}
 function drawChat(r){
   if(!S.unlocked){
     var em=el("div","emblem","\u25C9"); em.id="emblem"; r.appendChild(em);
   } else {
-    var box=el("div","msgs");
+    var box=el("div","msgs"); box.id="msgs";
     var h=history();
     if(h.length===0)box.appendChild(line("sub","No messages yet."));
-    h.forEach(function(m){
-      var card=el("div","msg "+(m.out?"me":"them"));
-      card.appendChild(document.createTextNode(m.text));
-      var meta=el("span","meta");
-      var hhmm=new Date(m.time).toTimeString().slice(0,5);
-      meta.textContent=hhmm+(m.out?(m.ok?"  \u2022 Received":"  \u2022 Unconfirmed"):"  \u2022 "+peer());
-      card.appendChild(meta); box.appendChild(card);
-    });
+    h.forEach(function(m){ box.appendChild(msgCard(m)); });
     r.appendChild(box);
     if(!linked())r.appendChild(hintConnect());
   }
@@ -575,7 +594,9 @@ function drawComposer(c){
   inp.oninput=function(){S.draft=inp.value;};
   inp.onfocus=function(){ setTimeout(function(){ var sc=$("scroll"); if(sc)sc.scrollTop=sc.scrollHeight; },250); };
   inp.onkeydown=function(e){ if(e.key==="Enter"){e.preventDefault();sendText();} };
-  row.appendChild(inp); row.appendChild(btn("Send",true,sendText));
+  var sendBtn=btn("Send",true,sendText);
+  sendBtn.addEventListener("mousedown",function(e){e.preventDefault();});
+  row.appendChild(inp); row.appendChild(sendBtn);
   c.appendChild(row);
 }
 
