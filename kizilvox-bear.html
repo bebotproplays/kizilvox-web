@@ -190,7 +190,7 @@ var S={                 // live state
   sharing:false, watchId:null, lastFix:null, lastSent:0,
   kittenPlace:null, kittenVia:"", kittenSeen:0, mapWin:null, seenIds:{},
   pc:null, call:"idle", localStream:null, remoteAudio:null, micPrompted:false, pendingOffer:null, iceQueue:[],
-  mode:"join", watchMap:null, knock:null, knockWaiting:false, devPriv:null, devPubB64:null, peerEphB64:null, peerDevB64:null, peerConfirm:null, pushSub:null, pushState:""
+  mode:"join", watchMap:null, knock:null, knockWaiting:false, knockPaired:false, devPriv:null, devPubB64:null, peerEphB64:null, peerDevB64:null, peerConfirm:null, pushSub:null, pushState:""
 };
 
 /* ---------------- config ---------------- */
@@ -290,7 +290,7 @@ function relaySend(obj){ if(S.ws&&S.wsReady){try{S.ws.send(JSON.stringify(obj));
 
 function onRelay(raw){
   var m; try{m=JSON.parse(raw);}catch(e){return;}
-  if(m.t==="knock"){ onKnock(m.room, !!m.waiting); return; }
+  if(m.t==="knock"){ onKnock(m.room, !!m.waiting, !!m.paired); return; }
   if(m.t==="peer"){
     S.peerPresent=!!m.present;
     if(S.peerPresent){ beginHandshake(); }
@@ -536,7 +536,7 @@ function draw(){
   var top=$("chattop"), bar=$("chatbar"); top.innerHTML=""; bar.innerHTML="";
   var r=$("scroll"); r.innerHTML=""; r.style.display="block";
   if(S.error){ r.appendChild(line("redline",S.error)); }
-  if(S.knock&&S.mode==="watch"){ var kb=el("div","callbar"); kb.appendChild(line("st ring","\u260E  KITTEN "+(S.knockWaiting?"is waiting to reconnect on ":"is connecting on ")+S.knock)); var kw=el("div","pair"); kw.appendChild(btn("Join "+S.knock,true,function(){joinChannel(S.knock);})); kw.appendChild(btn("Ignore",false,function(){S.knock=null;S.knockWaiting=false;draw();})); kb.appendChild(kw); top.appendChild(kb); }
+  if(S.knock&&S.mode==="watch"){ var kb=el("div","callbar"); kb.appendChild(line("st ring","\u260E  KITTEN "+(S.knockPaired?"is online \u2014 please connect on ":(S.knockWaiting?"is waiting to reconnect on ":"is connecting on "))+S.knock)); var kw=el("div","pair"); kw.appendChild(btn("Join "+S.knock,true,function(){joinChannel(S.knock);})); kw.appendChild(btn("Ignore",false,function(){S.knock=null;S.knockWaiting=false;S.knockPaired=false;draw();})); kb.appendChild(kw); top.appendChild(kb); }
   if(S.tab===0 || S.call!=="idle") callBar(top);
   if(S.tab===0){ drawChat(r); drawComposer(bar); }
   else if(S.tab===2)drawSettings(r); else drawMap(r);
@@ -672,8 +672,8 @@ function mapKeyDialog(){
 /* ---------------- BEAR standby: watch all channels, notify on knock ---------------- */
 var WATCH_RETRY=null;
 function requestNotify(){ try{ if(window.Notification && Notification.permission==="default")Notification.requestPermission(); }catch(e){} }
-function notify(name, waiting){
-  var body=(waiting?"KITTEN is waiting to reconnect on ":"KITTEN is connecting on ")+name+". Tap to join.";
+function notify(name, waiting, paired){
+  var body=(paired?"KITTEN is online \u2014 tap to connect on ":(waiting?"KITTEN is waiting to reconnect on ":"KITTEN is connecting on "))+name+". Tap to join.";
   try{ if(window.Notification && Notification.permission==="granted"){ var n=new Notification("KIZILVOX", {body:body, tag:"kv-knock", renotify:true}); n.onclick=function(){ try{window.focus();}catch(e){} n.close(); joinChannel(name); }; } }catch(e){}
   if(navigator.vibrate){try{navigator.vibrate([300,150,300]);}catch(e){}}
 }
@@ -698,10 +698,10 @@ function joinChannel(name){
   S.knock=null; S.mode="join"; store.set("pair",name); S.error=""; S.unlocked=false; S.draft="";
   connect();
 }
-function onKnock(hash, waiting){
+function onKnock(hash, waiting, paired){
   if(S.mode!=="watch")return;
   var name=S.watchMap&&S.watchMap[hash]; if(!name)return;
-  S.knock=name; S.knockWaiting=!!waiting; S.tab=0; notify(name, waiting); draw();
+  S.knock=name; S.knockWaiting=!!waiting; S.knockPaired=!!paired; S.tab=0; notify(name, waiting, paired); draw();
 }
 function pushSupported(){ return ("serviceWorker" in navigator)&&("PushManager" in window)&&("Notification" in window); }
 function isStandalone(){ return window.navigator.standalone===true || (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches); }

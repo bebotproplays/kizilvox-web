@@ -158,11 +158,11 @@ def _send_push(sub, payload):
     except Exception:
         return True
 
-async def push_channel(room, waiting=False):
+async def push_channel(room, waiting=False, paired=False):
     subs = push_subs.get(room)
     if not subs:
         return
-    payload = json.dumps({"room": room, "name": push_names.get(room, ""), "waiting": waiting})
+    payload = json.dumps({"room": room, "name": push_names.get(room, ""), "waiting": waiting, "paired": paired})
     for endpoint, sub in list(subs.items()):
         keep = await asyncio.to_thread(_send_push, sub, payload)
         if not keep:
@@ -220,16 +220,17 @@ async def handler(ws):
                             if isinstance(name, str) and len(name) <= 40:
                                 push_names[h] = name
             elif t == "wait":
-                # KITTEN is sitting in the channel waiting for an offline BEAR.
+                # KITTEN is online in the channel waiting for an offline BEAR.
                 if room is None:
                     continue
                 if peer_of(room, ws) is not None:
                     continue  # BEAR already here
+                paired = bool(msg.get("paired"))
                 live = [w for w in watchers.get(room, ()) if w is not ws]
                 for w in live:
-                    await tell(w, {"t": "knock", "room": room, "waiting": True})
+                    await tell(w, {"t": "knock", "room": room, "waiting": True, "paired": paired})
                 if not live:
-                    await push_channel(room, waiting=True)
+                    await push_channel(room, waiting=True, paired=paired)
             elif t in ("hello", "env", "confirm"):
                 # Forward opaque handshake / encrypted payloads to the other side only.
                 if room is None:

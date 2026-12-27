@@ -288,12 +288,12 @@ function stopWaitPing(){ if(S.waitTimer){clearInterval(S.waitTimer);S.waitTimer=
 function startWaitPing(){
   if(S.peerPresent||!S.wsReady)return;
   stopWaitPing();
-  relaySend({t:"wait"});                       // nudge BEAR right now
+  relaySend({t:"wait", paired:!!pinnedDev()});                       // nudge BEAR right now
   S.waitTimer=setInterval(function(){
     if(!S.wsReady||S.peerPresent){ stopWaitPing(); return; }
     S.waitCount++;
     if(S.waitCount>30){ stopWaitPing(); return; }  // stop after ~15 min of waiting
-    relaySend({t:"wait"});                      // "KITTEN is still waiting"
+    relaySend({t:"wait", paired:!!pinnedDev()});                      // "KITTEN is still waiting"
   },30000);
 }
 

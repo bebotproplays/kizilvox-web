@@ -10,9 +10,11 @@ self.addEventListener('activate',function(e){ e.waitUntil(self.clients.claim());
 
 self.addEventListener('push',function(e){
   var j={}; try{ j=(e.data&&e.data.json())||{}; }catch(_){}
-  var name=j.name||null; var waiting=!!j.waiting;
-  var verb=waiting?"is waiting to reconnect on ":"is connecting on ";
-  var body=name?("KITTEN "+verb+name+". Tap to join."):(waiting?"KITTEN is waiting to reconnect. Tap to join.":"KITTEN is connecting. Tap to join.");
+  var name=j.name||null; var waiting=!!j.waiting; var paired=!!j.paired;
+  var body;
+  if(paired){ body=name?("KITTEN is online \u2014 tap to connect on "+name+"."):"KITTEN is online. Tap to connect."; }
+  else if(waiting){ body=name?("KITTEN is waiting to reconnect on "+name+". Tap to join."):"KITTEN is waiting to reconnect. Tap to join."; }
+  else { body=name?("KITTEN is connecting on "+name+". Tap to join."):"KITTEN is connecting. Tap to join."; }
   e.waitUntil(self.registration.showNotification("KIZILVOX",{
     body:body, tag:"kv-knock", renotify:true, data:{name:name},
     icon:"/icon-192.png", badge:"/icon-192.png", vibrate:[300,150,300]
