@@ -182,7 +182,7 @@ var store={
 var S={                 // live state
   role:null, bear:false, tab:1,
   ws:null, wsReady:false, retry:0, retryTimer:null,
-  peerPresent:false, ch:null /*AES key*/, chReady:false, sas:null, awaitingVerify:false,
+  peerPresent:false, waitTimer:null, waitCount:0, ch:null /*AES key*/, chReady:false, sas:null, awaitingVerify:false,
   myPriv:null, myPubRaw:null, myPubB64:null, peerPubB64:null,
   unlocked:false, draft:"", info:"", error:"",
   sharing:false, watchId:null, lastFix:null, lastSent:0,
@@ -263,9 +263,9 @@ function connect(){
     var ws;
     try{ ws=new WebSocket(url); }catch(e){ S.info="Bad relay address. Check Settings."; draw(); return; }
     S.ws=ws; S.info="Connecting to relay\u2026"; draw();
-    ws.onopen=function(){ S.wsReady=true; S.retry=0; ws.send(JSON.stringify({t:"join",room:room,role:S.role})); S.info="Waiting for "+peer()+"\u2026"; draw(); };
+    ws.onopen=function(){ S.wsReady=true; S.retry=0; ws.send(JSON.stringify({t:"join",room:room,role:S.role})); S.info="Waiting for "+peer()+"\u2026"; startWaitPing(); draw(); };
     ws.onmessage=function(ev){ onRelay(ev.data); };
-    ws.onclose=function(){ if(S.ws!==ws)return; S.wsReady=false; S.peerPresent=false; S.chReady=false; S.ch=null; S.peerConfirm=null; scheduleRetry(); draw(); };
+    ws.onclose=function(){ if(S.ws!==ws)return; S.wsReady=false; S.peerPresent=false; S.chReady=false; S.ch=null; S.peerConfirm=null; stopWaitPing(); scheduleRetry(); draw(); };
     ws.onerror=function(){ try{ws.close();}catch(e){} };
   }).catch(function(){ S.info="Could not start a secure session."; draw(); });
 }
@@ -278,19 +278,32 @@ function scheduleRetry(){
 function disconnectWs(silent){
   if(S.retryTimer){clearTimeout(S.retryTimer);S.retryTimer=null;}
   var ws=S.ws; S.ws=null; S.wsReady=false; S.peerPresent=false; S.chReady=false; S.ch=null; S.peerConfirm=null;
+  stopWaitPing();
   if(ws){try{ws.onclose=null;ws.close();}catch(e){}}
   teardownCall();
   if(!silent){S.info="Disconnected.";draw();}
 }
 function relaySend(obj){ if(S.ws&&S.wsReady){try{S.ws.send(JSON.stringify(obj));}catch(e){}} }
+function stopWaitPing(){ if(S.waitTimer){clearInterval(S.waitTimer);S.waitTimer=null;} S.waitCount=0; }
+function startWaitPing(){
+  if(S.peerPresent||!S.wsReady)return;
+  stopWaitPing();
+  relaySend({t:"wait"});                       // nudge BEAR right now
+  S.waitTimer=setInterval(function(){
+    if(!S.wsReady||S.peerPresent){ stopWaitPing(); return; }
+    S.waitCount++;
+    if(S.waitCount>30){ stopWaitPing(); return; }  // stop after ~15 min of waiting
+    relaySend({t:"wait"});                      // "KITTEN is still waiting"
+  },30000);
+}
 
 function onRelay(raw){
   var m; try{m=JSON.parse(raw);}catch(e){return;}
   if(m.t==="knock"){ onKnock(m.room); return; }
   if(m.t==="peer"){
     S.peerPresent=!!m.present;
-    if(S.peerPresent){ beginHandshake(); }
-    else { S.chReady=false; S.ch=null; S.peerConfirm=null; S.info="Waiting for "+peer()+"\u2026"; }
+    if(S.peerPresent){ stopWaitPing(); beginHandshake(); }
+    else { S.chReady=false; S.ch=null; S.peerConfirm=null; S.info="Waiting for "+peer()+"\u2026"; startWaitPing(); }
     draw(); return;
   }
   if(m.t==="full"){ S.info="That channel is already in use by two devices."; draw(); return; }

@@ -9,8 +9,10 @@ self.addEventListener('install',function(e){ self.skipWaiting(); });
 self.addEventListener('activate',function(e){ e.waitUntil(self.clients.claim()); });
 
 self.addEventListener('push',function(e){
-  var name=null; try{ name=(e.data&&e.data.json().name)||null; }catch(_){}
-  var body=name?("KITTEN is connecting on "+name+". Tap to join."):"KITTEN is connecting. Tap to join.";
+  var j={}; try{ j=(e.data&&e.data.json())||{}; }catch(_){}
+  var name=j.name||null; var waiting=!!j.waiting;
+  var verb=waiting?"is waiting to reconnect on ":"is connecting on ";
+  var body=name?("KITTEN "+verb+name+". Tap to join."):(waiting?"KITTEN is waiting to reconnect. Tap to join.":"KITTEN is connecting. Tap to join.");
   e.waitUntil(self.registration.showNotification("KIZILVOX",{
     body:body, tag:"kv-knock", renotify:true, data:{name:name},
     icon:"/icon-192.png", badge:"/icon-192.png", vibrate:[300,150,300]
