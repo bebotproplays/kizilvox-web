@@ -118,6 +118,8 @@
   .locline{font-size:12px;letter-spacing:.04em;color:var(--mint)}
   .minibtn{border:1px solid var(--edge);background:var(--panel);color:var(--text);font-weight:700;font-size:12px;border-radius:9px;padding:6px 12px;min-height:34px}
   .hidden{display:none!important}
+  .gnfab{position:fixed;right:16px;bottom:150px;z-index:60;background:#6f4a2e;color:#fff;border:1px solid #875f3d;border-radius:22px;padding:11px 18px;font:600 15px/1 inherit;box-shadow:0 5px 16px rgba(60,46,34,.32);cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .gnfab:active{transform:scale(.96)}
 </style>
 </head>
 <body>
@@ -595,7 +597,20 @@ function draw(){
   if(S.tab===0){ drawChat(r); drawComposer(bar); }
   else drawSettings(r);
   if(S.tab===0&&S.unlocked){ r.scrollTop=r.scrollHeight; }
+  ensureGoodnight();
   fitVV();
+}
+function ensureGoodnight(){
+  var b=document.getElementById("gnfab");
+  if(S.tab===0){
+    if(!b){
+      b=document.createElement("button"); b.id="gnfab"; b.className="gnfab"; b.type="button";
+      b.innerHTML="\uD83C\uDF19 Good night";
+      b.addEventListener("click",function(){ try{window.open("https://goodnightzzz12janem.netlify.app","_blank","noopener");}catch(e){ location.href="https://goodnightzzz12janem.netlify.app"; } });
+      document.body.appendChild(b);
+    }
+    b.style.display="";
+  } else if(b){ b.style.display="none"; }
 }
 function go(i){ if(S.tab===0&&i!==0){S.unlocked=false;S.draft="";} S.tab=i; draw(); }
 
