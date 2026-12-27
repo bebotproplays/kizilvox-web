@@ -314,9 +314,28 @@ async def main():
         print("  note: without --cert/--key this is plain HTTP. Phones need https for GPS;")
         print("        put this behind an https reverse proxy, or pass --cert/--key.")
 
+    asyncio.create_task(keepalive())
     async with serve(handler, args.host, args.port, process_request=health,
                       ssl=ssl_ctx, max_size=MAX_MSG, ping_interval=20, ping_timeout=20):
         await asyncio.Future()
+
+def _ping(url):
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url, timeout=20) as r:
+            r.read()
+    except Exception:
+        pass
+
+async def keepalive():
+    """Self-ping the public URL so Render's free plan never idles the service to sleep."""
+    base = os.environ.get("RENDER_EXTERNAL_URL")
+    if not base:
+        return
+    url = base.rstrip("/") + "/healthz"
+    while True:
+        await asyncio.sleep(540)  # every 9 minutes (Render idles after ~15)
+        await asyncio.to_thread(_ping, url)
 
 if __name__ == "__main__":
     try:
