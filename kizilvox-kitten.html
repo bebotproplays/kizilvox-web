@@ -502,12 +502,28 @@ function showOnMap(){
 }
 
 /* ---------------- voice call (WebRTC, signalled end-to-end through the relay) ---------------- */
-var RTC_CONFIG={iceServers:[
-  {urls:"stun:stun.l.google.com:19302"},
-  {urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",credential:"openrelayproject"},
-  {urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"},
-  {urls:"turns:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"}
-]};
+var STUN=[
+  {urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302","stun:stun2.l.google.com:19302"]},
+  {urls:"stun:stun.cloudflare.com:3478"}
+];
+function parseCustomTurn(){
+  var raw=store.get("turn",""); if(!raw)return [];
+  return raw.split(/[\n,]+/).map(function(l){ var p=l.split("|"); if(p.length>=3&&/^turns?:/i.test(p[0].trim()))return {urls:p[0].trim(),username:p[1].trim(),credential:p[2].trim()}; return null; }).filter(Boolean);
+}
+function turnCreds(secret){
+  var user=(Math.floor(Date.now()/1000)+86400)+"";
+  return crypto.subtle.importKey("raw",enc(secret),{name:"HMAC",hash:"SHA-1"},false,["sign"])
+    .then(function(k){ return crypto.subtle.sign("HMAC",k,enc(user)); })
+    .then(function(sig){ return {username:user, credential:b64(sig)}; });
+}
+function buildIce(){
+  var servers=STUN.slice();
+  parseCustomTurn().forEach(function(s){ servers.push(s); });
+  return turnCreds("openrelayprojectsecret").then(function(c){
+    servers.push({urls:["turn:staticauth.openrelay.metered.ca:80","turn:staticauth.openrelay.metered.ca:443","turns:staticauth.openrelay.metered.ca:443"],username:c.username,credential:c.credential});
+    return {iceServers:servers};
+  }).catch(function(){ return {iceServers:servers}; });
+}
 function requestMic(){
   if(S.micPrompted||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
   S.micPrompted=true;
@@ -515,8 +531,8 @@ function requestMic(){
 }
 function micStream(){ return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}); }
 function remoteAudioEl(){ if(!S.remoteAudio){ var a=document.createElement("audio"); a.autoplay=true; a.setAttribute("playsinline",""); a.style.display="none"; document.body.appendChild(a); S.remoteAudio=a; } return S.remoteAudio; }
-function newPeer(){
-  var pc=new RTCPeerConnection(RTC_CONFIG);
+function newPeer(rtc){
+  var pc=new RTCPeerConnection(rtc||{iceServers:STUN.slice()});
   pc.onicecandidate=function(e){ if(e.candidate)sendSecure({k:"ice",c:JSON.stringify(e.candidate)}); };
   pc.ontrack=function(e){ var a=remoteAudioEl(); a.srcObject=e.streams[0]; var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){}); };
   pc.onconnectionstatechange=function(){
@@ -530,8 +546,9 @@ function startCall(){
   if(!linked()){ toast("Connect on a channel first."); return; }
   if(S.call!=="idle")return;
   S.call="calling"; draw();
-  micStream().then(function(stream){
-    S.localStream=stream; S.pc=newPeer();
+  var _rtc;
+  buildIce().then(function(c){ _rtc=c; return micStream(); }).then(function(stream){
+    S.localStream=stream; S.pc=newPeer(_rtc);
     stream.getTracks().forEach(function(t){S.pc.addTrack(t,stream);});
     return S.pc.createOffer();
   }).then(function(offer){ return S.pc.setLocalDescription(offer); }).then(function(){
@@ -546,8 +563,9 @@ function onOffer(p){
 function answerCall(){
   if(!S.pendingOffer)return;
   var offer=S.pendingOffer;
-  micStream().then(function(stream){
-    S.localStream=stream; S.pc=newPeer();
+  var _rtc;
+  buildIce().then(function(c){ _rtc=c; return micStream(); }).then(function(stream){
+    S.localStream=stream; S.pc=newPeer(_rtc);
     stream.getTracks().forEach(function(t){S.pc.addTrack(t,stream);});
     return S.pc.setRemoteDescription(new RTCSessionDescription(offer));
   }).then(function(){ flushIce(); return S.pc.createAnswer(); })
@@ -760,6 +778,11 @@ function drawSettings(r){
   var lt=el("button"); lt.className="minibtn"; lt.textContent=S.sharing?"Turn off":"Turn on"; lt.onclick=toggleSharing;
   lrow.appendChild(lt);
   r.appendChild(lrow);
+  r.appendChild(tagline("CALL RELAY (TURN) \u2014 optional"));
+  r.appendChild(line("sub","Only needed if calls fail across different networks (e.g. one phone on mobile data). Free fix: make an account at metered.ca \u2192 open your TURN credentials \u2192 paste each line here as  turn:HOST:PORT|USERNAME|CREDENTIAL  (one per line)."));
+  var tc=el("textarea"); tc.id="turncfg"; tc.value=store.get("turn",""); tc.placeholder="turn:host:3478|username|credential"; tc.rows=3; tc.style.cssText="width:100%;box-sizing:border-box;font:13px/1.4 monospace;padding:8px;margin:0 0 8px;border:1px solid var(--edge);border-radius:8px;background:var(--input,#fff);color:var(--text)";
+  r.appendChild(tc);
+  addBtn(r,"Save call relay",false,function(){ store.set("turn",$("turncfg").value.trim()); toast("Saved \u2014 used on your next call."); });
   // Pairing reset
   r.appendChild(tagline("DEVICE"));
   addBtn(r,"Forget peer & clear chat",false,function(){
