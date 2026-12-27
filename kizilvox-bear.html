@@ -298,6 +298,8 @@ function onRelay(raw){
     draw(); return;
   }
   if(m.t==="full"){ S.info="That channel is already in use by two devices."; draw(); return; }
+  if(m.t==="qmsg"){ onQueued(m); return; }
+  if(m.t==="qdelivered"){ markReceipt(m.id); removeOutbox(m.id); if(S.tab===0&&S.unlocked){ if(!markReceiptUI(m.id))draw(); } return; }
   if(m.t==="hello"){ onHello(m); return; }
   if(m.t==="confirm"){ onConfirm(m); return; }
   if(m.t==="env"){ onEnvelope(m); return; }
@@ -367,11 +369,9 @@ function onEnvelope(m){
 }
 function handlePayload(p){
   if(p.k==="text"){
-    if(S.seenIds[p.id])return; S.seenIds[p.id]=1;
-    var tt=p.t||Date.now();
-    addMsg(p.text,false,p.id,tt);
+    S.seenIds[p.id]=1;
+    showIncoming(p.text,p.id,p.t||Date.now());
     sendSecure({k:"receipt",id:p.id});
-    if(S.tab===0&&S.unlocked){ if(!appendMsgBubble({text:p.text,out:false,id:p.id,time:tt,ok:false}))draw(); }
     return;
   }
   if(p.k==="receipt"){ markReceipt(p.id); if(S.tab===0&&S.unlocked){ if(!markReceiptUI(p.id))draw(); } return; }
@@ -386,9 +386,49 @@ function handlePayload(p){
 function history(){ return store.json("hist_"+S.role+"_"+cfg().pair,[]); }
 function saveHistory(h){ store.set("hist_"+S.role+"_"+cfg().pair,JSON.stringify(h.slice(-500))); }
 function addMsg(text,mine,id,time){
-  var h=history(); h.push({text:text,out:!!mine,id:id,time:time||Date.now(),ok:false}); saveHistory(h);
+  var h=history(); if(id){ for(var j=0;j<h.length;j++)if(h[j].id===id)return; }
+  h.push({text:text,out:!!mine,id:id,time:time||Date.now(),ok:false}); saveHistory(h);
 }
-function markReceipt(id){ var h=history(); for(var i=h.length-1;i>=0;i--)if(h[i].id===id&&h[i].out){h[i].ok=true;break;} saveHistory(h); }
+function markReceipt(id){ var h=history(); for(var i=h.length-1;i>=0;i--)if(h[i].id===id&&h[i].out){h[i].ok=true;h[i].queued=false;break;} saveHistory(h); }
+function historyHasId(id){ var h=history(); for(var i=0;i<h.length;i++)if(h[i].id===id)return true; return false; }
+function setQueued(id,q){ var h=history(); for(var i=h.length-1;i>=0;i--)if(h[i].id===id&&h[i].out){h[i].queued=!!q;break;} saveHistory(h); }
+function showIncoming(text,id,time){
+  if(historyHasId(id))return false;
+  addMsg(text,false,id,time);
+  if(S.tab===0&&S.unlocked&&!appendMsgBubble({text:text,out:false,id:id,time:time,ok:false}))draw();
+  return true;
+}
+/* ---- offline store-and-forward: encrypted to the bound device pair (server sees only ciphertext) ---- */
+function deviceSharedKey(){
+  var peerDev=pinnedDev(); if(!peerDev||!S.devPriv)return Promise.resolve(null);
+  return importEcdh(peerDev)
+    .then(function(pk){ return crypto.subtle.deriveBits({name:"ECDH",public:pk},S.devPriv,256); })
+    .then(function(bits){ return crypto.subtle.importKey("raw",new Uint8Array(bits),"HKDF",false,["deriveKey"]); })
+    .then(function(hk){ return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc("kizilvox-offline"),info:enc("kizilvox-offline-"+cfg().pair)},hk,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]); });
+}
+function outbox(){ return store.json("outbox_"+S.role+"_"+cfg().pair,[]); }
+function saveOutbox(a){ store.set("outbox_"+S.role+"_"+cfg().pair,JSON.stringify(a.slice(-300))); }
+function removeOutbox(id){ saveOutbox(outbox().filter(function(e){return e.id!==id;})); }
+function pushOutbox(){ var ob=outbox(); if(!ob.length||!S.ws||!S.wsReady)return; ob.forEach(function(e){ relaySend({t:"queue",id:e.id,iv:e.iv,ct:e.ct}); }); }
+function queueOffline(id,text,time){
+  return deviceSharedKey().then(function(key){
+    if(!key)return false;
+    var iv=new Uint8Array(12); crypto.getRandomValues(iv);
+    return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},key,enc(JSON.stringify({id:id,text:text,t:time}))).then(function(ct){
+      var ob=outbox(); ob.push({id:id,iv:b64(iv),ct:b64(ct)}); saveOutbox(ob); pushOutbox(); return true;
+    });
+  });
+}
+function onQueued(m){
+  deviceSharedKey().then(function(key){
+    if(!key)return;
+    crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(m.iv)},key,unb64(m.ct)).then(function(buf){
+      var p; try{p=JSON.parse(dec(buf));}catch(e){ return; }
+      showIncoming(p.text,p.id,p.t||Date.now());
+      relaySend({t:"qack",id:p.id});
+    }).catch(function(){});
+  });
+}
 
 function sendText(){
   var inp=$("entry"); if(!inp)return;
@@ -399,12 +439,20 @@ function sendText(){
     else { var em=$("emblem"); if(em){em.textContent="🐻"; em.animate?em.animate([{transform:"rotate(0)"},{transform:"rotate(-18deg)"},{transform:"rotate(18deg)"},{transform:"rotate(0)"}],{duration:1000}):0;} }
     return;
   }
-  if(!S.chReady){ toast("Not connected. Open Settings."); return; }
   var id=randId(); var now=Date.now();
-  addMsg(val,true,id,now);
-  sendSecure({k:"text",id:id,text:val,t:now});
-  inp.value=""; S.draft="";
-  if(!appendMsgBubble({text:val,out:true,id:id,time:now,ok:false}))draw();
+  if(S.chReady){
+    addMsg(val,true,id,now);
+    sendSecure({k:"text",id:id,text:val,t:now});
+    inp.value=""; S.draft="";
+    if(!appendMsgBubble({text:val,out:true,id:id,time:now,ok:false}))draw();
+  } else if(pinnedDev()){
+    addMsg(val,true,id,now); setQueued(id,true);
+    queueOffline(id,val,now);
+    inp.value=""; S.draft="";
+    if(!appendMsgBubble({text:val,out:true,id:id,time:now,ok:false,queued:true}))draw();
+  } else {
+    toast("Connect with "+peer()+" once to pair before messaging."); return;
+  }
   try{inp.focus();}catch(e){}
 }
 
@@ -554,7 +602,7 @@ function pairBtns(r,a,b){ var w=el("div","pair"); w.appendChild(a); w.appendChil
 
 function metaText(m){
   var hhmm=new Date(m.time).toTimeString().slice(0,5);
-  return hhmm+(m.out?(m.ok?"  \u2022 Received":"  \u2022 Unconfirmed"):"  \u2022 "+peer());
+  return hhmm+(m.out?(m.ok?"  \u2022 Received":(m.queued?"  \u2022 Queued":"  \u2022 Unconfirmed")):"  \u2022 "+peer());
 }
 function msgCard(m){
   var card=el("div","msg "+(m.out?"me":"them"));

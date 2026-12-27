@@ -69,6 +69,8 @@ push_names = {}     # room id -> channel display name (for the push body; the na
 
 rooms = {}          # room id -> list of (websocket, role)
 watchers = {}       # room id -> set of watching websockets (BEAR standby)
+queues = {}         # room id -> list of stored offline envelopes {id,iv,ct,from}
+delivered = {}      # room id -> set of delivered message ids (best-effort)
 ws_watch = {}       # websocket -> set of room ids it watches (for cleanup)
 MAX_MSG = 64 * 1024 # a chat/location envelope is tiny; reject anything larger
 
@@ -138,6 +140,12 @@ def peer_of(room, ws):
             return w
     return None
 
+def members_role(room, ws):
+    for w, role in rooms.get(room, []):
+        if w is ws:
+            return role
+    return "?"
+
 async def tell(ws, obj):
     try:
         await ws.send(json.dumps(obj))
@@ -206,6 +214,11 @@ async def handler(ws):
                 # If nobody is watching live (BEAR closed/backgrounded), send a push instead.
                 if not live:
                     await push_channel(room)
+                # Deliver any stored offline messages meant for this joiner.
+                myrole = msg.get("role", "?")
+                for e in list(queues.get(room, [])):
+                    if e.get("from") != myrole:
+                        await tell(ws, {"t": "qmsg", "id": e["id"], "iv": e["iv"], "ct": e["ct"]})
             elif t == "watch":
                 set_watch(ws, msg.get("rooms"))
             elif t == "subscribe":
@@ -231,6 +244,36 @@ async def handler(ws):
                     await tell(w, {"t": "knock", "room": room, "waiting": True, "paired": paired})
                 if not live:
                     await push_channel(room, waiting=True, paired=paired)
+            elif t == "queue":
+                if room is None:
+                    continue
+                qid = msg.get("id"); iv = msg.get("iv"); ct = msg.get("ct")
+                if not (isinstance(qid, str) and isinstance(iv, str) and isinstance(ct, str)):
+                    continue
+                if len(qid) > 64 or len(iv) > 64 or len(ct) > 20000:
+                    continue
+                if qid in delivered.get(room, set()):
+                    await tell(ws, {"t": "qdelivered", "id": qid})
+                    continue
+                q = queues.setdefault(room, [])
+                if not any(e["id"] == qid for e in q):
+                    if len(q) >= 300:
+                        q.pop(0)
+                    q.append({"id": qid, "iv": iv, "ct": ct, "from": members_role(room, ws)})
+                other = peer_of(room, ws)
+                if other is not None:
+                    await tell(other, {"t": "qmsg", "id": qid, "iv": iv, "ct": ct})
+            elif t == "qack":
+                if room is None:
+                    continue
+                qid = msg.get("id")
+                if not isinstance(qid, str):
+                    continue
+                queues[room] = [e for e in queues.get(room, []) if e["id"] != qid]
+                delivered.setdefault(room, set()).add(qid)
+                other = peer_of(room, ws)
+                if other is not None:
+                    await tell(other, {"t": "qdelivered", "id": qid})
             elif t in ("hello", "env", "confirm"):
                 # Forward opaque handshake / encrypted payloads to the other side only.
                 if room is None:
