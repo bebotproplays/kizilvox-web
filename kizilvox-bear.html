@@ -594,8 +594,12 @@ function drawComposer(c){
   inp.oninput=function(){S.draft=inp.value;};
   inp.onfocus=function(){ setTimeout(function(){ var sc=$("scroll"); if(sc)sc.scrollTop=sc.scrollHeight; },250); };
   inp.onkeydown=function(e){ if(e.key==="Enter"){e.preventDefault();sendText();} };
-  var sendBtn=btn("Send",true,sendText);
-  sendBtn.addEventListener("mousedown",function(e){e.preventDefault();});
+  var sendBtn=el("button","b bright","Send"); sendBtn.type="button"; sendBtn.tabIndex=-1;
+  var sendLock=0;
+  function fireSend(e){ if(e&&e.cancelable)e.preventDefault(); var now=Date.now(); if(now-sendLock<350)return; sendLock=now; sendText(); }
+  sendBtn.addEventListener("pointerdown",fireSend);   // fires before the tap can blur the input -> keyboard stays
+  sendBtn.addEventListener("touchstart",fireSend,{passive:false});
+  sendBtn.addEventListener("click",fireSend);         // fallback (mouse / keyboard), guarded by sendLock
   row.appendChild(inp); row.appendChild(sendBtn);
   c.appendChild(row);
 }
