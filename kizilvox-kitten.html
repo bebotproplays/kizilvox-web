@@ -188,7 +188,7 @@ var S={                 // live state
   myPriv:null, myPubRaw:null, myPubB64:null, peerPubB64:null,
   unlocked:false, draft:"", info:"", error:"",
   sharing:false, watchId:null, lastFix:null, lastSent:0,
-  kittenPlace:null, kittenVia:"", kittenSeen:0, mapWin:null, seenIds:{},
+  kittenPlace:null, kittenVia:"", kittenSeen:0, mapWin:null, seenIds:{}, geoErr:"",
   pc:null, call:"idle", localStream:null, remoteAudio:null, micPrompted:false, pendingOffer:null, iceQueue:[],
   mode:"join", watchMap:null, knock:null, devPriv:null, devPubB64:null, peerEphB64:null, peerDevB64:null, peerConfirm:null
 };
@@ -476,8 +476,8 @@ function startSharing(){
       var c=pos.coords;
       var fix={lat:c.latitude,lon:c.longitude,acc:c.accuracy||50,t:pos.timestamp||Date.now()};
       if(S.lastFix && fix.acc>S.lastFix.acc*3 && fix.t-S.lastFix.t<20000)return;
-      S.lastFix=fix; pushFix(false);
-    },function(err){ S.watchId=null; },   // denied/unavailable: stay silent, retry when shown again
+      S.lastFix=fix; if(S.geoErr){S.geoErr="";draw();} pushFix(false);
+    },function(err){ S.watchId=null; S.geoErr=(err&&err.code===1)?"blocked \u2014 allow location for this site in browser settings":"no GPS signal yet"; try{draw();}catch(e){} },
     {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
   }catch(e){ S.watchId=null; }
 }
@@ -773,7 +773,7 @@ function drawSettings(r){
 
   // Location: one compact line — small status + a small off/on control (kept so the person can see/stop it)
   var lrow=el("div","rowline");
-  var lab=el("div","grow"); lab.className="grow locline mono"; lab.textContent=(S.sharing?"\u25CF location on":"location off");
+  var lab=el("div","grow"); lab.className="grow locline mono"; lab.textContent=(S.sharing?(S.geoErr?("\u25CF location "+S.geoErr):"\u25CF location on"):"location off");
   lrow.appendChild(lab);
   var lt=el("button"); lt.className="minibtn"; lt.textContent=S.sharing?"Turn off":"Turn on"; lt.onclick=toggleSharing;
   lrow.appendChild(lt);
