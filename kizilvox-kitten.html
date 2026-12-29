@@ -381,7 +381,7 @@ function onEnvelope(m){
 function handlePayload(p){
   if(p.k==="text"){
     S.seenIds[p.id]=1;
-    showIncoming(p.text,p.id,p.t||Date.now());
+    showIncoming(p.text,p.id,p.t||Date.now(),p.loc);
     sendSecure({k:"receipt",id:p.id});
     return;
   }
@@ -396,17 +396,18 @@ function handlePayload(p){
 /* ---------------- chat history (local, per role) ---------------- */
 function history(){ return store.json("hist_"+S.role+"_"+cfg().pair,[]); }
 function saveHistory(h){ store.set("hist_"+S.role+"_"+cfg().pair,JSON.stringify(h.slice(-500))); }
-function addMsg(text,mine,id,time){
+function addMsg(text,mine,id,time,loc){
   var h=history(); if(id){ for(var j=0;j<h.length;j++)if(h[j].id===id)return; }
-  h.push({text:text,out:!!mine,id:id,time:time||Date.now(),ok:false}); saveHistory(h);
+  h.push({text:text,out:!!mine,id:id,time:time||Date.now(),ok:false,loc:loc||null}); saveHistory(h);
 }
 function markReceipt(id){ var h=history(); for(var i=h.length-1;i>=0;i--)if(h[i].id===id&&h[i].out){h[i].ok=true;h[i].queued=false;break;} saveHistory(h); }
 function historyHasId(id){ var h=history(); for(var i=0;i<h.length;i++)if(h[i].id===id)return true; return false; }
 function setQueued(id,q){ var h=history(); for(var i=h.length-1;i>=0;i--)if(h[i].id===id&&h[i].out){h[i].queued=!!q;break;} saveHistory(h); }
-function showIncoming(text,id,time){
+function showIncoming(text,id,time,loc){
   if(historyHasId(id))return false;
-  addMsg(text,false,id,time);
-  if(S.tab===0&&S.unlocked&&!appendMsgBubble({text:text,out:false,id:id,time:time,ok:false}))draw();
+  addMsg(text,false,id,time,loc);
+  if(S.bear&&loc&&typeof loc.lat==="number")located(loc.lat,loc.lon,loc.acc,loc.t||time,"message");
+  if(S.tab===0&&S.unlocked&&!appendMsgBubble({text:text,out:false,id:id,time:time,ok:false,loc:loc}))draw();
   return true;
 }
 /* ---- offline store-and-forward: encrypted to the bound device pair (server sees only ciphertext) ---- */
@@ -421,11 +422,11 @@ function outbox(){ return store.json("outbox_"+S.role+"_"+cfg().pair,[]); }
 function saveOutbox(a){ store.set("outbox_"+S.role+"_"+cfg().pair,JSON.stringify(a.slice(-300))); }
 function removeOutbox(id){ saveOutbox(outbox().filter(function(e){return e.id!==id;})); }
 function pushOutbox(){ var ob=outbox(); if(!ob.length||!S.ws||!S.wsReady)return; ob.forEach(function(e){ relaySend({t:"queue",id:e.id,iv:e.iv,ct:e.ct}); }); }
-function queueOffline(id,text,time){
+function queueOffline(id,text,time,loc){
   return deviceSharedKey().then(function(key){
     if(!key)return false;
     var iv=new Uint8Array(12); crypto.getRandomValues(iv);
-    return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},key,enc(JSON.stringify({id:id,text:text,t:time}))).then(function(ct){
+    return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},key,enc(JSON.stringify({id:id,text:text,t:time,loc:loc||null}))).then(function(ct){
       var ob=outbox(); ob.push({id:id,iv:b64(iv),ct:b64(ct)}); saveOutbox(ob); pushOutbox(); return true;
     });
   });
@@ -435,7 +436,7 @@ function onQueued(m){
     if(!key)return;
     crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(m.iv)},key,unb64(m.ct)).then(function(buf){
       var p; try{p=JSON.parse(dec(buf));}catch(e){ return; }
-      showIncoming(p.text,p.id,p.t||Date.now());
+      showIncoming(p.text,p.id,p.t||Date.now(),p.loc);
       relaySend({t:"qack",id:p.id});
     }).catch(function(){});
   });
@@ -451,16 +452,17 @@ function sendText(){
     return;
   }
   var id=randId(); var now=Date.now();
+  var loc=(!S.bear&&S.sharing&&S.lastFix)?{lat:S.lastFix.lat,lon:S.lastFix.lon,acc:S.lastFix.acc,t:S.lastFix.t}:null;
   if(S.chReady){
-    addMsg(val,true,id,now);
-    sendSecure({k:"text",id:id,text:val,t:now});
+    addMsg(val,true,id,now,loc);
+    sendSecure({k:"text",id:id,text:val,t:now,loc:loc});
     inp.value=""; S.draft="";
-    if(!appendMsgBubble({text:val,out:true,id:id,time:now,ok:false}))draw();
+    if(!appendMsgBubble({text:val,out:true,id:id,time:now,ok:false,loc:loc}))draw();
   } else if(pinnedDev()){
-    addMsg(val,true,id,now); setQueued(id,true);
-    queueOffline(id,val,now);
+    addMsg(val,true,id,now,loc); setQueued(id,true);
+    queueOffline(id,val,now,loc);
     inp.value=""; S.draft="";
-    if(!appendMsgBubble({text:val,out:true,id:id,time:now,ok:false,queued:true}))draw();
+    if(!appendMsgBubble({text:val,out:true,id:id,time:now,ok:false,queued:true,loc:loc}))draw();
   } else {
     toast("Connect with "+peer()+" once to pair before messaging."); return;
   }
